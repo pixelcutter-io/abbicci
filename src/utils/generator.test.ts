@@ -764,6 +764,31 @@ describe('scelta della prossima parola o frase', () => {
     expect(countFewSentences([...VOWELS], 'sentences')).toBeNull();
   });
 
+  test('un verbo non torna nelle 3 frasi dopo: niente "mima" di fila con M, S, T', () => {
+    // With M, S, T "mimare" is the only intransitive verb: without the check
+    // it was in about 30% of the sentences.
+    const letters = withVowels('m', 's', 't');
+    // "mimo" and "mimi" are also nouns ("i mimi"): only the verb forms.
+    const mimare = /\bmim(a|iamo|ate|ano)\b/i;
+    const rng = seeded(8);
+    const shown: string[] = [];
+    let history: string[] = [];
+    for (let i = 0; i < 300; i++) {
+      const next = nextItem(letters, 'sentences', history, rng);
+      if (!next) throw new Error('No sentence with M, S, T');
+      shown.push(next);
+      history = [...history, next].slice(-12);
+    }
+    let withMimare = 0;
+    shown.forEach((sentence, i) => {
+      if (!mimare.test(sentence)) return;
+      withMimare++;
+      for (const before of shown.slice(Math.max(0, i - 3), i))
+        expect(mimare.test(before), `${before} → ${sentence}`).toBe(false);
+    });
+    expect(withMimare / shown.length).toBeLessThanOrEqual(0.25);
+  });
+
   test('con le sole vocali non ci sono frasi', () => {
     expect(nextItem([...VOWELS], 'sentences')).toBeNull();
     expect(nextItem([...VOWELS], 'longSentences')).toBeNull();

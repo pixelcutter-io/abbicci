@@ -53,6 +53,15 @@ const FOCUS_ATTEMPTS = 2000;
 
 const SENTENCE_LEVELS: TSentenceLevel[] = ['sentences', 'longSentences'];
 
+/** A verb in one of the last shown sentences is avoided ("mima" again). */
+const RECENT_VERB_ITEMS = 3;
+
+/**
+ * Runs that avoid the recent verbs. More than `FOCUS_ATTEMPTS`: after the
+ * focus is dropped, the verb is still avoided for a while.
+ */
+const VERB_ATTEMPTS = 3000;
+
 /** Share of words picked with a focus consonant (the rest is uniform). */
 const WORD_FOCUS_SHARE = 0.5;
 
@@ -140,6 +149,8 @@ interface IVocabulary {
   memo: <T>(key: string, compute: () => T) => T;
   /** Sentences found so far: the fallback when the random runs find none. */
   found: Record<TSentenceLevel, Set<string>>;
+  /** Verb lemmas of each sentence found, to avoid recent verbs. */
+  verbsOf: Map<string, string[]>;
 }
 
 const vocabularyCache = new Map<string, IVocabulary>();
@@ -198,6 +209,7 @@ const getVocabulary = (letters: Iterable<string>): IVocabulary => {
       return memoStore.get(memoKey) as T;
     },
     found: { sentences: new Set(), longSentences: new Set() },
+    verbsOf: new Map(),
   };
 
   if (vocabularyCache.size > 64) vocabularyCache.clear();
@@ -794,6 +806,8 @@ export interface ISentence {
   templateId: string;
   subjectKeys: string[];
   objectKeys: string[][];
+  /** Lemmas of the verbs, "essere" excluded. */
+  verbLemmas: string[];
 }
 
 interface IContext {
@@ -807,6 +821,7 @@ interface IContext {
   predicates: string[];
   /** The last direct object: "X e Y", "X o Y" must match it. */
   lastObject?: IPhrase;
+  verbLemmas: string[];
 }
 
 const areOpposite = (a: string, b: string) =>
@@ -1030,6 +1045,7 @@ const fillSlot = (
         ctx.verb = choose(
           vocab.memo('weather', () => vocab.verbs.filter((v) => v.weather)),
         );
+        ctx.verbLemmas.push(ctx.verb.lemma);
         ctx.tokens.push(ctx.verb.text);
         return;
       }
@@ -1048,6 +1064,7 @@ const fillSlot = (
       ctx.verb = choose(
         verbsFor(vocab, subject, slot.use, ctx.needsPersonObject),
       );
+      ctx.verbLemmas.push(ctx.verb.lemma);
       ctx.tokens.push(ctx.verb.text);
       return;
     }
@@ -1225,6 +1242,7 @@ const fillSlot = (
         (v) => v.like && v.number === phrase.number,
       );
       if (!verb) throw FAIL;
+      ctx.verbLemmas.push(verb.lemma);
       ctx.tokens.push(verb.text, ...phrase.tokens);
       for (const key of phrase.keys) ctx.usedKeys.add(key);
       return;
@@ -1289,6 +1307,7 @@ const runTemplate = (
     usedKeys: new Set(),
     objectKeys: [],
     predicates: [],
+    verbLemmas: [],
   };
   for (const slot of template.slots) fillSlot(vocab, choose, ctx, slot);
   const { text, words } = render(vocab, ctx.tokens);
@@ -1298,6 +1317,7 @@ const runTemplate = (
     templateId: template.id,
     subjectKeys: ctx.subject?.keys ?? [],
     objectKeys: ctx.objectKeys,
+    verbLemmas: ctx.verbLemmas,
   };
 };
 
@@ -1339,7 +1359,10 @@ const randomRun = (vocab: IVocabulary, choose: TChooser) => {
     const template = choose(TEMPLATES, TEMPLATE_WEIGHTS);
     const sentence = runTemplate(vocab, template, choose);
     const level = levelOf(sentence);
-    if (level) vocab.found[level].add(sentence.text);
+    if (level) {
+      vocab.found[level].add(sentence.text);
+      vocab.verbsOf.set(sentence.text, sentence.verbLemmas);
+    }
     return level ? { sentence, level } : null;
   } catch (error) {
     if (error !== FAIL) throw error;
@@ -1486,6 +1509,22 @@ export const nextItem = (
   const found = vocab.found[level];
   const focus = focusLetters(vocab).filter((l) => !deadFocus.has(l));
   const letter = focus.length > 0 ? choose(focus) : null;
+  // With few verbs one of them fills the sentences ("mima" with M, S, T):
+  // first try a verb that is not in the last sentences.
+  // With only 2 verbs ("ama", "mima" with M) blocking both leaves the few
+  // sentences without a verb: block at most half of the verbs.
+  const verbCount = vocab.memo(
+    'verbCount',
+    () => new Set(vocab.verbs.filter((v) => !v.copula).map((v) => v.lemma)).size,
+  );
+  const recentItems = Math.min(RECENT_VERB_ITEMS, Math.floor(verbCount / 2));
+  const recentVerbs = new Set(
+    recentItems > 0
+      ? history
+          .slice(-recentItems)
+          .flatMap((text) => vocab.verbsOf.get(text) ?? [])
+      : [],
+  );
   let letterSeen = false;
   for (let i = 0; i < SENTENCE_ATTEMPTS; i++) {
     if (
@@ -1501,6 +1540,11 @@ export const nextItem = (
     if (letter && hasLetter(text, letter)) letterSeen = true;
     if (history.includes(text)) continue;
     if (letter && i < FOCUS_ATTEMPTS && !hasLetter(text, letter)) continue;
+    if (
+      i < VERB_ATTEMPTS &&
+      run.sentence.verbLemmas.some((lemma) => recentVerbs.has(lemma))
+    )
+      continue;
     return text;
   }
 

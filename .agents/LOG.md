@@ -85,4 +85,5 @@ Append only, never delete.
 - Added reflexive verbs (field `reflexive`, field `places`, 6 templates).
 - Fixed: the adjective inside the subject counts for the opposites check ("Le piscine calde sono fredde").
 - Measurement: "mima" with "m l p t" from 21% to 9% of sentences. No change with "m" and "m l".
+- `nextItem` avoids the verb lemmas of the last 3 sentences (at most half of the verbs). "mimare" with "m s t": 25% → 14% of "Frasi".
 

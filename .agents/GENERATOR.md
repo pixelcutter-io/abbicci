@@ -168,6 +168,8 @@ Reason for the half: with few words per consonant, the full focus repeats the sa
 4. If no run fits, pick from `vocab.found` (`pickAvoiding`): first a sentence not in `history`. If all are in `history`, skip the most recent half of the pool. Reason: no "A B A" with few sentences.
 5. If `vocab.found` is empty, return null. The level is marked empty for this letter set (`emptyLevels`): the next calls return null at once.
 
+Recent verbs: in the first 3000 runs (`VERB_ATTEMPTS`), the sentence must not use a verb lemma of the last 3 shown sentences (`RECENT_VERB_ITEMS`). "essere" does not count. The window is at most half of the verb lemmas of the letter set: with "m" (amare, mimare) only the last sentence counts. Reason: with 2 verbs, blocking both left only the few sentences without a verb (distinct sentences with "m": 127 → 105).
+
 Reason for 5000 runs: with "f" or "r" alone only 2 sentences exist. With 900 runs, 30–40% of the calls found none.
 
 Measurement, 300 calls per set: 0 calls without result for every single consonant. Max 13 ms per call ("c").
@@ -442,6 +444,15 @@ The words were chosen by hand: concrete, for first grade, no adult or unkind wor
 - Distinct sentences in 300 calls stay about the same: the limit is the history (20), not the vocabulary.
 - Template distribution: no new template above 6%. `psvo` and `psva` were already at 16% with "m l p t" before the change.
 
+### Recent verbs, 2026-12-11
+"mimare" with "m s t" in 300 calls of `nextItem` (history 20, only the forms mima, mimiamo, mimate, mimano):
+
+| Level | Before | After |
+|---|---|---|
+| Frasi | 25% | 14% |
+| Frasi lunghe | 18% | 16% |
+
+Distinct sentences in 300 calls: "m" 127 → 124, "m l" long 268 → 253, others about the same.
+
 ### Still open
-- Anti-repetition of lemmas in `nextItem` (the history compares whole sentences).
 - Second set of words: nouns with 1–2 consonants, verbs with 3 consonants.
