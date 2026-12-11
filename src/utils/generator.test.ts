@@ -785,3 +785,103 @@ describe('scelta della prossima parola o frase', () => {
     for (const sentence of sentences) expect(sentence).not.toMatch(/[eèéuù]/i);
   });
 });
+
+describe('tempo, "piace" e riflessivi', () => {
+  /** Many sentences with every letter, from both levels. */
+  const ALL_SENTENCES = (() => {
+    const rng = seeded(11);
+    const list: ISentence[] = [];
+    for (let i = 0; i < 20_000; i++) {
+      const s = generateSentence(
+        [...LETTERS],
+        i % 2 ? 'sentences' : 'longSentences',
+        rng,
+      );
+      if (s) list.push(s);
+    }
+    return list;
+  })();
+
+  const weatherForms = new Set(
+    LEXICON.flatMap((w) => (w.category === 'verb' && w.weather ? [w.text] : [])),
+  );
+
+  test('i verbi del tempo non hanno soggetto e vanno solo all\'aperto', () => {
+    const outdoor = new Set(
+      LEXICON.flatMap((w) =>
+        w.category === 'noun' && w.outdoor ? [w.text] : [],
+      ),
+    );
+    const places = new Set(
+      LEXICON.flatMap((w) => (w.category === 'noun' && w.at ? [w.text] : [])),
+    );
+    let checked = 0;
+    for (const s of ALL_SENTENCES) {
+      const words = s.words.map((w) => w.toLowerCase());
+      if (!words.some((w) => weatherForms.has(w))) continue;
+      checked++;
+      expect(s.subjectKeys, s.text).toEqual([]);
+      for (const w of words)
+        if (places.has(w)) expect(outdoor.has(w), s.text).toBe(true);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test('"piace" con un nome singolare, "piacciono" con un plurale', () => {
+    let checked = 0;
+    for (const s of ALL_SENTENCES) {
+      const words = s.words.map((w) => w.toLowerCase());
+      const i = words.findIndex((w) => w === 'piace' || w === 'piacciono');
+      if (i < 0) continue;
+      checked++;
+      const article = words[i + 1];
+      const singular = ['il', 'lo', 'la'].includes(article);
+      const plural = ['i', 'gli', 'le'].includes(article);
+      expect(singular || plural, s.text).toBe(true);
+      expect(words[i] === 'piace', s.text).toBe(singular);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test('ciò che piace non è mai una persona', () => {
+    for (const s of ALL_SENTENCES) {
+      const words = s.words.map((w) => w.toLowerCase());
+      const i = words.findIndex((w) => w === 'piace' || w === 'piacciono');
+      if (i < 0) continue;
+      const liked = words
+        .slice(i + 1)
+        .map((w) => WORD_INFO.get(w))
+        .find((info) => info?.category === 'noun');
+      expect(liked && liked.category === 'noun' && liked.kind, s.text).not.toBe(
+        'person',
+      );
+    }
+  });
+
+  test('"si" sempre prima di un verbo riflessivo di terza persona', () => {
+    const reflexive = LEXICON.filter(
+      (w): w is IVerb => w.category === 'verb' && Boolean(w.reflexive),
+    );
+    let checked = 0;
+    for (const s of ALL_SENTENCES) {
+      const words = s.words.map((w) => w.toLowerCase());
+      words.forEach((w, i) => {
+        if (w !== 'si') return;
+        checked++;
+        const verb = reflexive.find((v) => v.text === words[i + 1]);
+        expect(verb?.person, s.text).toBe(3);
+      });
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test('"si tuffa" solo al mare, al lago o in piscina', () => {
+    for (const s of ALL_SENTENCES) {
+      const text = s.text.toLowerCase();
+      if (!/\btuff/.test(text)) continue;
+      const place = /\b(a|al|allo|alla|in|nel|sul|da) \S+$/.exec(text);
+      if (place && s.templateId === 'srPlace')
+        expect(place[0], s.text).toMatch(/^(al mare|al lago|in piscina)$/);
+    }
+  });
+});

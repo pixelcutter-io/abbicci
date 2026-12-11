@@ -58,6 +58,8 @@ export interface INoun extends IBaseWord {
   mass?: boolean;
   /** Preposition for "at/to" this place: "a casa", "al mare", "in cucina". */
   at?: string;
+  /** Open-air place: "Piove al mare" yes, "Piove in cucina" no. */
+  outdoor?: boolean;
   /** Never used with possessives ("il mio uomo" sounds wrong). */
   noPossessive?: boolean;
   /** Only used as a place ("a letto"), never as subject or object. */
@@ -117,6 +119,14 @@ export interface IVerb extends IBaseWord {
   onlyAnimals?: string[];
   /** Never these animal subjects (noun lemmas): "il pesce cammina" no. */
   notAnimals?: string[];
+  /** Used with a reflexive pronoun: "si lava", "mi vesto". */
+  reflexive?: boolean;
+  /** Only these places (noun lemmas): "si tuffa al mare", not "a teatro". */
+  places?: string[];
+  /** Weather verb with no subject, third person singular only: "piove". */
+  weather?: boolean;
+  /** "piace", "piacciono": agrees with what is liked, not with who likes it. */
+  like?: boolean;
 }
 
 export interface IPossessive {
@@ -154,7 +164,16 @@ export interface IArticle extends IBaseWord {
   onsets: TOnset[];
 }
 
-export type TPronounCase = 'subject' | 'object' | 'clitic';
+/**
+ * clitic: object ("mi ama"). dative: who likes ("mi piace", "gli piace").
+ * reflexive: same as the subject ("si lava").
+ */
+export type TPronounCase =
+  | 'subject'
+  | 'object'
+  | 'clitic'
+  | 'dative'
+  | 'reflexive';
 
 export interface IPronoun extends IBaseWord {
   category: 'pronoun';
@@ -208,7 +227,15 @@ export type TWord =
 // Sentence templates
 // ---------------------------------------------------------------------------
 
-export type TVerbUse = 'transitive' | 'intransitive' | 'motion' | 'with';
+export type TVerbUse =
+  | 'transitive'
+  | 'intransitive'
+  | 'motion'
+  | 'with'
+  /** With a reflexive pronoun: "si lava". */
+  | 'reflexive'
+  /** No subject: "piove". */
+  | 'weather';
 
 export type TTemplateSlot =
   /** Fixed word ("e", "o", "non", "ecco", "con"). */
@@ -242,7 +269,18 @@ export type TTemplateSlot =
   /** Predicate noun: "Il gatto è un animale". */
   | { slot: 'isA' }
   /** Place complement: "a casa", "al mare", "da nonna". */
-  | { slot: 'place' }
+  | {
+      slot: 'place';
+      /** Only open-air places: "Piove al mare". */
+      outdoor?: boolean;
+    }
+  /**
+   * Who likes something: "mi", "gli", "a Teo", "a me". With `negative`,
+   * "non" goes in the right place: "non mi", "a Teo non".
+   */
+  | { slot: 'experiencer'; negative?: boolean }
+  /** "piace"/"piacciono" + what is liked: "piace la mela", "piacciono le mele". */
+  | { slot: 'liked'; kinds: TNounKind[] }
   /** "con" + noun phrase: "con mamma", "con la palla". */
   | { slot: 'with'; kinds?: TNounKind[] }
   /** Adverb. */

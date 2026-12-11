@@ -5,7 +5,7 @@ Read it before you change the generator, the lexicon or the templates.
 
 ## Files
 - `src/data/lexicon.ts` — every word, with grammar data (gender, number, person, kinds).
-- `src/data/templates.ts` — 43 sentence templates. Each template is a list of slots.
+- `src/data/templates.ts` — 56 sentence templates. Each template is a list of slots.
 - `src/utils/letters.ts` — letter set, text check (`isTextAllowed`), article onset (`getOnset`).
 - `src/utils/generator.ts` — vocabulary filter, template interpreter, random runs, public API.
 
@@ -51,18 +51,20 @@ If a slot has no valid option, it throws `FAIL` and the run stops.
 | `subject` | A noun phrase that can act (`ACTOR_KINDS`), or the given kinds. `join` builds "X e Y". With `join`, the second phrase is alive (person, animal) only if the first one is alive. The kinds are filtered before the choice. |
 | `pronoun` | io / tu / lui / lei / noi / voi. "loro" is excluded. |
 | `implicit` | Implied subject. First person singular always writes "io". |
-| `verb` | A verb that agrees with the subject and fits the use (transitive, intransitive, motion, with). An animal subject must pass the animal rules of the verb (see below). |
+| `verb` | A verb that agrees with the subject and fits the use (transitive, intransitive, motion, with, reflexive, weather). An animal subject must pass the animal rules of the verb (see below). `reflexive`: writes the reflexive pronoun of the subject first ("si lava", "mi vesto"). `weather`: no subject, only verbs with `weather` ("piove"). |
 | `copula` | The form of "essere" for the subject. |
 | `object` | A noun phrase of a kind the verb accepts. With an animal subject, only the kinds in `ANIMAL_OBJECT_KINDS`. It must also pass the object rules of the verb (see below). A second object ("X e Y", "X o Y") matches the first: both alive or both things, both with article or both without. "suo/sua" only after a third person singular subject. |
 | `clitic` | "mi", "ti"... The next verb must accept a person object. |
 | `predicate` | An adjective that agrees with the subject. Blocks opposites ("piccola e grande"). Passes `onlyNouns` of the adjective. |
 | `isA` | "un bambino", "una amica" for names. |
-| `place` | "a casa", "in cucina", "da mamma". Not after a verb with `noPlace`. "da [persona]" only if the subject is a person and the verb is "essere" or a motion verb. |
+| `place` | "a casa", "in cucina", "da mamma". Not after a verb with `noPlace`. "da [persona]" only if the subject is a person and the verb is "essere" or a motion verb. With `outdoor`, only nouns with `outdoor` ("Piove al mare"). A verb with `places` takes only those places ("si tuffa al mare", "in piscina"). |
 | `with` | "con" + noun phrase. "suo/sua" only after a third person singular subject. |
 | `adverb` | Adverb with a matching tag. No place adverb after a verb with `noPlace`. Tag `position` ("giù") is used only by the templates with "essere". |
 | `greeting` | "ciao"... |
 | `vocative` | A name or a family noun used as a name. |
 | `noun` | A free noun phrase of any kind. |
+| `experiencer` | Who likes something: a dative pronoun (mi, ti, gli, le, ci, vi), "a" + a name or family noun ("a Teo", "a mamma"), or "a" + a tonic pronoun ("a me", "a lui"). First a group, then a word in the group. With `negative`: "non mi", "a Teo non". |
+| `liked` | "piace" or "piacciono" + a noun phrase with article (role `liked`: `def`, `defAdj`, `defPoss`). The verb agrees with the noun phrase. Kinds from the template: `LIKABLE`, never person, body or place. |
 
 ### Noun phrase forms
 `buildPhrase` first picks a form, then the words.
@@ -383,3 +385,63 @@ Method: the "before" version is the current code with the new filters off (same 
 - Animals in places of people: "Il cammello corre in biblioteca", "Gli asini camminano al cinema", "I buoi dormono alla stazione".
 - Birds that run: "Il gufo corre con Dario".
 - Animals that carry or want animals: "Le capre portano le volpi", "I buoi vogliono il delfino".
+
+## New constructions, 2026-12-11
+
+### Source of the new words
+The Nuovo vocabolario di base (De Mauro, 2016), text version from `pettarin/nvdb` on GitHub.
+Coverage of the lexicon before the change, lemmas by consonants needed (3rd person singular for verbs):
+
+| Category | 1 consonant | 2 | 3 | 4+ |
+|---|---|---|---|---|
+| Verbs | 9 / 26 | 26 / 290 | 36 / 520 | 13 / 522 |
+| Nouns | 36 / 134 | 98 / 875 | 123 / 1678 | 78 / 2336 |
+| Adjectives | 6 / 26 | 19 / 217 | 29 / 564 | 12 / 883 |
+
+The words were chosen by hand: concrete, for first grade, no adult or unkind words.
+
+### Added
+- 55 verbs. Transitive: mettere, temere, adorare, affettare, afferrare, allenare, allevare, alzare, annodare, battere, buttare, gettare, calciare, copiare, covare, creare, curare, dividere, donare, fare, guidare, leccare, mollare, muovere, offrire, pagare, passare, pesare, piegare, posare, riparare, tenere, vuotare, cucire, beccare. Intransitive: abbaiare, belare, trottare, volare, lottare, cenare, remare, russare, sudare, sciare, tacere, urlare, sussurrare, viaggiare, cadere, uscire, salire. Motion: abitare, arrivare, venire.
+- 28 adjectives: buio, vivo, abile, acido, agile, amaro, anziano, astuto, attento, capace, caro, duro, fiero, gioioso, noioso, ottimo, ovale, rotto, riccio, sano, saggio, sazio, secco, serio, umido, utile, vivace, grigio. Opposites: duro/morbido, dolce/amaro.
+- Animal-only verbs (`subjects: ['animal']` + `onlyAnimals`): abbaiare (cane), belare (pecora, capra), trottare (cavallo, asino), volare (birds, farfalla, ape, coccinella), covare, beccare.
+
+### Weather verbs
+- Verb field `weather`. Only the 3rd person singular: piove, nevica, tuona, grandina.
+- Templates (weight 0.3): `wTime` ("Oggi piove"), `wNot`, `wAnd` ("Piove e tuona"), `wPlace`, `wTimePlace`.
+- The place is always outdoor. Noun field `outdoor`: mare, parco, lago, zoo, fattoria, giardino, montagna, città, campagna, spiaggia, piazza, bosco, prato, tetto.
+
+### "piace"
+- Verb field `like`: "piace" (singular) and "piacciono" (plural).
+- Pronoun case `dative`: mi, ti, gli, le, ci, vi.
+- Templates: `like` ("A Teo piacciono le mele"), `likeNot` ("Non mi piace il latte").
+- Not done: "al papà", "alla nonna" (articulated prepositions with people).
+
+### Reflexive verbs
+- Verb field `reflexive`. Pronoun case `reflexive`: mi, ti, si, ci, vi, si.
+- Existing verbs, also reflexive: lavare, vestire, pettinare, nascondere, riposare, alzare.
+- Reflexive only: tuffarsi, svegliarsi, sdraiarsi, fermarsi, annoiarsi, divertirsi, sedersi.
+- Verb field `places`: tuffarsi only al mare, al lago, in piscina.
+- Templates: `sr`, `pr`, `ir`, `srNot`, `srPlace`, `srTime`.
+- Limit: subjects follow the verb. "Il gatto si lava" does not come out: lavare has only person subjects.
+
+### Fix found by the tests
+- "Le piscine calde sono fredde": the adjective inside the subject (`defAdj`) now counts for the opposites check.
+
+### Measurement, 300 calls of `nextItem` with a history of 20
+| Letters | Level | Distinct before → after | Most frequent word before → after |
+|---|---|---|---|
+| m | Frasi | 126 → 127 | mia 29% → mamma 27% |
+| m l | Frasi | 209 → 198 | mima 29% → mima 24% |
+| m l p | Frasi | 232 → 231 | mima 17% → mima 19% |
+| m l p t | Frasi | 257 → 263 | mima 21% → letto 13% ("mima" 9%) |
+| m l p t n r | Frasi | 278 → 263 | mare 11% → mare 12% |
+| m l p t n r s d c | Frasi | 297 → 292 | sono 7% → non 7% |
+
+- Effect is clear from "m l p t": "mima" goes from 21% to 9%.
+- With "m" and "m l" there is no change: Italian has almost no verbs with these letters.
+- Distinct sentences in 300 calls stay about the same: the limit is the history (20), not the vocabulary.
+- Template distribution: no new template above 6%. `psvo` and `psva` were already at 16% with "m l p t" before the change.
+
+### Still open
+- Anti-repetition of lemmas in `nextItem` (the history compares whole sentences).
+- Second set of words: nouns with 1–2 consonants, verbs with 3 consonants.

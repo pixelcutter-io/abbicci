@@ -75,3 +75,14 @@ Append only, never delete.
 - Defaults chosen without explicit answer: the lumaca can walk; the ara stays without `isA: 'uccello'`.
 - Measurement: no single consonant loses sentences. Tests: animal rules and adjective rules on 20,000 sentences.
 - Checked fixes 1.4 and 1.7 against the version before: 300 sentences with an animal subject, wrong 17% → 0, correct 65% → 83%. Distinct sentences with all letters: no loss.
+
+## 2026-12-11
+- Measured the lexicon against the Nuovo vocabolario di base (De Mauro, 2016). Coverage: 9–35% of verbs with 1–2 consonants, 1–7% with 3 or more.
+- Decision: no LLM for sentences at runtime. Reason: it does not respect the letter constraint, adds latency and cost, and breaks "no backend".
+- Added 55 verbs and 28 adjectives, chosen by hand from the NVdB.
+- Added weather verbs (field `weather`, 5 templates, outdoor places only).
+- Added "piace" (field `like`, slots `experiencer` and `liked`, 2 templates).
+- Added reflexive verbs (field `reflexive`, field `places`, 6 templates).
+- Fixed: the adjective inside the subject counts for the opposites check ("Le piscine calde sono fredde").
+- Measurement: "mima" with "m l p t" from 21% to 9% of sentences. No change with "m" and "m l".
+
