@@ -136,6 +136,7 @@ type TVerbInfo = Pick<IVerb, 'subjects' | 'objects'> &
       | 'notAnimals'
       | 'reflexive'
       | 'places'
+      | 'notPlaces'
     >
   >;
 
@@ -1390,12 +1391,11 @@ const VERBS: IVerb[] = [
     subjects: PERSON,
     objects: ['vehicle'],
   }),
+  // Only clothes: "Metto la tuta". With other things a place is missing.
   ...verb('mettere', 'metto metti mette mettiamo mettete mettono', {
     subjects: PERSON,
-    objects: ['clothes', 'toy', 'thing', 'food'],
-    concreteObjects: true,
+    objects: ['clothes'],
     definiteObjects: true,
-    notObjects: ['altalena', 'scivolo'],
   }),
   ...verb('temere', 'temo temi teme temiamo temete temono', {
     subjects: ANIMATE,
@@ -1437,7 +1437,6 @@ const VERBS: IVerb[] = [
   ...verb('allenare', 'alleno alleni allena alleniamo allenate allenano', {
     subjects: PERSON,
     objects: PERSON,
-    intransitive: true,
   }),
   ...verb('allevare', 'allevo allevi alleva alleviamo allevate allevano', {
     subjects: PERSON,
@@ -1589,11 +1588,13 @@ const VERBS: IVerb[] = [
     subjects: PERSON,
     objects: ['thing', 'toy', 'food', 'reading'],
     concreteObjects: true,
+    definiteObjects: true,
     notObjects: ['altalena', 'scivolo'],
   }),
   ...verb('riparare', 'riparo ripari ripara ripariamo riparate riparano', {
     subjects: PERSON,
     objects: ['toy', 'thing', 'vehicle', 'clothes'],
+    countObjects: true,
   }),
   ...verb('tenere', 'tengo tieni tiene teniamo tenete tengono', {
     subjects: PERSON,
@@ -1782,13 +1783,6 @@ const VERBS: IVerb[] = [
     intransitive: true,
     onlyAnimals: ['uccello', 'farfalla', 'ape', 'coccinella'],
   }),
-  ...verb('lottare', 'lotto lotti lotta lottiamo lottate lottano', {
-    subjects: ANIMATE,
-    objects: [],
-    intransitive: true,
-    with: ANIMATE,
-    notAnimals: NOT_WALKING,
-  }),
   ...verb('cenare', 'ceno ceni cena ceniamo cenate cenano', {
     subjects: PERSON,
     objects: [],
@@ -1823,7 +1817,7 @@ const VERBS: IVerb[] = [
     noPlace: true,
   }),
   ...verb('urlare', 'urlo urli urla urliamo urlate urlano', {
-    subjects: ANIMATE,
+    subjects: PERSON,
     objects: [],
     intransitive: true,
   }),
@@ -1890,6 +1884,7 @@ const VERBS: IVerb[] = [
     objects: [],
     intransitive: true,
     motion: true,
+    notPlaces: ['letto'],
   }),
   ...verb('venire', 'vengo vieni viene veniamo venite vengono', {
     subjects: ANIMATE,
@@ -2046,7 +2041,8 @@ const ADJECTIVES: IAdjective[] = [
   }),
   ...adj('gustoso gustosa gustosi gustose', ['food']),
   ...adj('buio buia bui buie', ['place']),
-  ...adj('vivo viva vivi vive', [...ANIMATE, 'plant']),
+  // Not for people: "la tata viva" sounds wrong.
+  ...adj('vivo viva vivi vive', ['animal', 'plant']),
   ...adj('abile abili', PERSON),
   ...adj('acido acida acidi acide', ['food', 'drink'], {
     onlyNouns: ['frutto', 'succo', 'spremuta', 'limonata'],

@@ -86,4 +86,6 @@ Append only, never delete.
 - Fixed: the adjective inside the subject counts for the opposites check ("Le piscine calde sono fredde").
 - Measurement: "mima" with "m l p t" from 21% to 9% of sentences. No change with "m" and "m l".
 - `nextItem` avoids the verb lemmas of the last 3 sentences (at most half of the verbs). "mimare" with "m s t": 25% → 14% of "Frasi".
+- Exhaustive check: `bun run check`, stress test on 198 letter sets, review of 160 sentences. Fixed 7 verbs (lottare removed; mettere, allenare, urlare, riparare, posare, arrivare) and the adjective vivo. New verb field `notPlaces`.
+- Build warning: JS bundle 553 kB, above the Vite limit of 500 kB.
 

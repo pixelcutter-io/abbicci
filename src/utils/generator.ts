@@ -1172,12 +1172,14 @@ const fillSlot = (
         Boolean(subject?.kinds.every((k) => k === 'person')) &&
         (!ctx.verb || Boolean(ctx.verb.motion));
       const onlyPlaces = ctx.verb?.places;
+      const notPlaces = ctx.verb?.notPlaces;
       const place = choose(
         placeOptions(vocab).filter(
           (p) =>
             (canVisit || !p.visit) &&
             (!slot.outdoor || p.outdoor) &&
-            (!onlyPlaces || (p.lemma && onlyPlaces.includes(p.lemma))),
+            (!onlyPlaces || (p.lemma && onlyPlaces.includes(p.lemma))) &&
+            !(notPlaces && p.lemma && notPlaces.includes(p.lemma)),
         ),
       );
       if (ctx.usedKeys.has(place.key)) throw FAIL;

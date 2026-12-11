@@ -15,7 +15,7 @@ Adjectives have `onlyNouns` (maturo) and `predicateOnly` (pulito, sporco with a 
 Pairs "X e Y" as subject: both alive or both things. `nounPair`: people and animals only.
 "Frasi" has 2–4 words, "Frasi lunghe" 5–7 (was 2–3 and 4–6).
 
-New on branch `dev`: 55 verbs and 28 adjectives from the Nuovo vocabolario di base, weather verbs ("Oggi piove"), "piace" ("A Teo piacciono le mele"), reflexive verbs ("Teo si tuffa al mare"). `nextItem` avoids the verbs of the last 3 sentences. See `GENERATOR.md`, "New constructions".
+New on branch `dev`: 54 verbs and 28 adjectives from the Nuovo vocabolario di base, weather verbs ("Oggi piove"), "piace" ("A Teo piacciono le mele"), reflexive verbs ("Teo si tuffa al mare"). `nextItem` avoids the verbs of the last 3 sentences. See `GENERATOR.md`, "New constructions".
 
 ## Waiting on
 Nothing.

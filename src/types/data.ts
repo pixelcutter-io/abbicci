@@ -123,6 +123,8 @@ export interface IVerb extends IBaseWord {
   reflexive?: boolean;
   /** Only these places (noun lemmas): "si tuffa al mare", not "a teatro". */
   places?: string[];
+  /** Never these places (noun lemmas): "arriva a casa", not "a letto". */
+  notPlaces?: string[];
   /** Weather verb with no subject, third person singular only: "piove". */
   weather?: boolean;
   /** "piace", "piacciono": agrees with what is liked, not with who likes it. */

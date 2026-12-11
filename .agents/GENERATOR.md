@@ -403,7 +403,7 @@ Coverage of the lexicon before the change, lemmas by consonants needed (3rd pers
 The words were chosen by hand: concrete, for first grade, no adult or unkind words.
 
 ### Added
-- 55 verbs. Transitive: mettere, temere, adorare, affettare, afferrare, allenare, allevare, alzare, annodare, battere, buttare, gettare, calciare, copiare, covare, creare, curare, dividere, donare, fare, guidare, leccare, mollare, muovere, offrire, pagare, passare, pesare, piegare, posare, riparare, tenere, vuotare, cucire, beccare. Intransitive: abbaiare, belare, trottare, volare, lottare, cenare, remare, russare, sudare, sciare, tacere, urlare, sussurrare, viaggiare, cadere, uscire, salire. Motion: abitare, arrivare, venire.
+- 55 verbs (54 after the review below). Transitive: mettere, temere, adorare, affettare, afferrare, allenare, allevare, alzare, annodare, battere, buttare, gettare, calciare, copiare, covare, creare, curare, dividere, donare, fare, guidare, leccare, mollare, muovere, offrire, pagare, passare, pesare, piegare, posare, riparare, tenere, vuotare, cucire, beccare. Intransitive: abbaiare, belare, trottare, volare, lottare, cenare, remare, russare, sudare, sciare, tacere, urlare, sussurrare, viaggiare, cadere, uscire, salire. Motion: abitare, arrivare, venire.
 - 28 adjectives: buio, vivo, abile, acido, agile, amaro, anziano, astuto, attento, capace, caro, duro, fiero, gioioso, noioso, ottimo, ovale, rotto, riccio, sano, saggio, sazio, secco, serio, umido, utile, vivace, grigio. Opposites: duro/morbido, dolce/amaro.
 - Animal-only verbs (`subjects: ['animal']` + `onlyAnimals`): abbaiare (cane), belare (pecora, capra), trottare (cavallo, asino), volare (birds, farfalla, ape, coccinella), covare, beccare.
 
@@ -443,6 +443,17 @@ The words were chosen by hand: concrete, for first grade, no adult or unkind wor
 - With "m" and "m l" there is no change: Italian has almost no verbs with these letters.
 - Distinct sentences in 300 calls stay about the same: the limit is the history (20), not the vocabulary.
 - Template distribution: no new template above 6%. `psvo` and `psva` were already at 16% with "m l p t" before the change.
+
+### Review of 160 sentences, 2026-12-11
+- Removed lottare: too frequent with few letters, and about fighting ("Io e la mia mummia lottiamo").
+- mettere: only clothes ("Metto la tuta"). With other things a place is missing ("Io metto la pupa").
+- allenare: only transitive ("Remo allena" no).
+- urlare: only people ("La coccinella urla" no).
+- riparare: `countObjects` ("ripara la colla" no). posare: `definiteObjects` ("posi palloncini" no).
+- New verb field `notPlaces`: arrivare never "a letto".
+- vivo: only animals and plants ("la tata viva" no).
+
+Stress test, 198 letter sets (every consonant, every pair, 60 random sets, all letters), 40 calls per level: 0 errors, 0 letters not allowed. Repeats and "A B A" only where 1–2 items exist (vowels only, "f", "s", "q s"). `nextItem`: median under 1 ms, worst set about 12 ms; rare single peaks of 100+ ms do not repeat.
 
 ### Recent verbs, 2026-12-11
 "mimare" with "m s t" in 300 calls of `nextItem` (history 20, only the forms mima, mimiamo, mimate, mimano):
