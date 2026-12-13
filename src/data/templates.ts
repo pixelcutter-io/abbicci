@@ -27,6 +27,14 @@ const NOT_ALIVE: TNounKind[] = ANY_KIND.filter(
   (kind) => kind !== 'person' && kind !== 'animal',
 );
 
+/**
+ * What can be liked: never a person ("A Teo non piace la nonna" no), never a
+ * place ("Mi piacciono i miei cinema" no).
+ */
+const LIKABLE: TNounKind[] = ANY_KIND.filter(
+  (kind) => kind !== 'person' && kind !== 'body' && kind !== 'place',
+);
+
 /** People and animals: "Pippo e il gatto" yes, "il museo e la favola" no. */
 const ALIVE: TNounKind[] = ['person', 'animal'];
 
@@ -451,6 +459,114 @@ export const TEMPLATES: ITemplate[] = [
     pattern: 'ecco [nome]',
     weight: 0.3,
     slots: [{ slot: 'word', text: 'ecco' }, { slot: 'noun' }],
+  },
+
+  // Reflexive verbs: "Il gatto si lava", "Mi vesto"
+  {
+    id: 'sr',
+    pattern: '[soggetto] si [verbo]',
+    slots: [{ slot: 'subject' }, { slot: 'verb', use: 'reflexive' }],
+  },
+  {
+    id: 'pr',
+    pattern: 'io/tu/lui/lei/noi/voi mi/ti/si/ci/vi [verbo]',
+    slots: [{ slot: 'pronoun' }, { slot: 'verb', use: 'reflexive' }],
+  },
+  {
+    id: 'ir',
+    pattern: 'mi/ti/ci/vi [verbo 1a/2a persona]',
+    slots: [{ slot: 'implicit' }, { slot: 'verb', use: 'reflexive' }],
+  },
+  {
+    id: 'srNot',
+    pattern: '[soggetto] non si [verbo]',
+    slots: [
+      { slot: 'subject' },
+      { slot: 'word', text: 'non' },
+      { slot: 'verb', use: 'reflexive' },
+    ],
+  },
+  {
+    id: 'srPlace',
+    pattern: '[soggetto] si [verbo] [luogo]',
+    slots: [
+      { slot: 'subject' },
+      { slot: 'verb', use: 'reflexive' },
+      { slot: 'place' },
+    ],
+  },
+  {
+    id: 'srTime',
+    pattern: '[soggetto] si [verbo] [avverbio di tempo]',
+    slots: [
+      { slot: 'subject' },
+      { slot: 'verb', use: 'reflexive' },
+      { slot: 'adverb', tags: ['time'] },
+    ],
+  },
+
+  // "piace": "Mi piace la pappa", "A Teo piacciono le mele"
+  {
+    id: 'like',
+    pattern: 'mi/gli/a [persona] piace [cosa]',
+    slots: [{ slot: 'experiencer' }, { slot: 'liked', kinds: LIKABLE }],
+  },
+  {
+    id: 'likeNot',
+    pattern: 'non mi piace [cosa] / a [persona] non piace [cosa]',
+    slots: [
+      { slot: 'experiencer', negative: true },
+      { slot: 'liked', kinds: LIKABLE },
+    ],
+  },
+
+  // Weather: no subject ("Oggi piove", "Nevica in montagna")
+  {
+    id: 'wTime',
+    pattern: '[avverbio di tempo] piove',
+    weight: 0.3,
+    slots: [
+      { slot: 'adverb', tags: ['time'] },
+      { slot: 'verb', use: 'weather' },
+    ],
+  },
+  {
+    id: 'wNot',
+    pattern: 'non piove',
+    weight: 0.3,
+    slots: [
+      { slot: 'word', text: 'non' },
+      { slot: 'verb', use: 'weather' },
+    ],
+  },
+  {
+    id: 'wAnd',
+    pattern: 'piove e tuona',
+    weight: 0.3,
+    slots: [
+      { slot: 'verb', use: 'weather' },
+      { slot: 'word', text: 'e' },
+      { slot: 'verb', use: 'weather' },
+    ],
+  },
+  {
+    id: 'wPlace',
+    pattern: 'piove [luogo aperto]',
+    weight: 0.3,
+    slots: [
+      { slot: 'verb', use: 'weather' },
+      { slot: 'place', outdoor: true },
+    ],
+  },
+  {
+    id: 'wTimePlace',
+    pattern: '[avverbio di tempo] piove [luogo aperto]',
+    weight: 0.3,
+    slots: [
+      { slot: 'adverb', tags: ['time'] },
+      { slot: 'verb', use: 'weather' },
+      { slot: 'place', outdoor: true },
+    ],
   },
 
   // Nouns only: the first reading with letters that give no verb

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { LEXICON, OPPOSITE_ADJECTIVES } from '@/data/lexicon';
 import { TEMPLATES } from '@/data/templates';
-import type { INoun, IVerb } from '@/types/data';
+import type { IAdjective, INoun, IVerb } from '@/types/data';
 import {
   countFewSentences,
   generateSentence,
@@ -123,6 +123,123 @@ describe('vocabolario', () => {
     for (const word of LEXICON)
       if (word.category === 'noun')
         for (const parent of word.isA ?? []) expect(lemmas).toContain(parent);
+  });
+
+  test('ogni verbo ha 6 forme con la desinenza giusta', () => {
+    // Irregular forms of avere, dare, andare, stare, fare.
+    const irregular = new Set(
+      'ho hai ha hanno do dai dà danno vado vai va vanno sto stai sta stanno fai fa fanno'.split(
+        ' ',
+      ),
+    );
+    const endings: Record<string, RegExp> = {
+      '1s': /o$/,
+      '2s': /i$/,
+      '3s': /[aeè]$/,
+      '1p': /iamo$/,
+      '2p': /(ate|ete|ite)$/,
+      '3p': /(ano|ono)$/,
+    };
+    const byLemma = new Map<string, IVerb[]>();
+    for (const w of LEXICON)
+      if (w.category === 'verb' && !w.weather && !w.like)
+        byLemma.set(w.lemma, [...(byLemma.get(w.lemma) ?? []), w]);
+    for (const [lemma, forms] of byLemma) {
+      expect(forms.length, lemma).toBe(6);
+      for (const f of forms)
+        if (!f.copula && !irregular.has(f.text))
+          expect(f.text, `${lemma} ${f.person}${f.number}`).toMatch(
+            endings[`${f.person}${f.number}`],
+          );
+    }
+  });
+
+  test('aggettivi a 4 forme: -o, -a, -i, -e', () => {
+    const byLemma = new Map<string, IAdjective[]>();
+    for (const w of LEXICON)
+      if (w.category === 'adjective' && !w.numeral)
+        byLemma.set(w.lemma, [...(byLemma.get(w.lemma) ?? []), w]);
+    for (const [lemma, forms] of byLemma) {
+      expect([1, 2, 4], lemma).toContain(forms.length);
+      if (forms.length !== 4) continue;
+      const form = (gender: string, number: string) =>
+        forms.find((f) => f.gender === gender && f.number === number)?.text;
+      expect(form('m', 's'), lemma).toMatch(/o$/);
+      expect(form('f', 's'), lemma).toMatch(/a$/);
+      expect(form('m', 'p'), lemma).toMatch(/i$/);
+      expect(form('f', 'p'), lemma).toMatch(/e$/);
+    }
+  });
+
+  test('ogni nome ha un solo singolare', () => {
+    const singulars = new Map<string, number>();
+    for (const w of LEXICON)
+      if (w.category === 'noun' && w.number === 's')
+        singulars.set(w.lemma, (singulars.get(w.lemma) ?? 0) + 1);
+    for (const [lemma, count] of singulars) expect(count, lemma).toBe(1);
+  });
+
+  test('le regole di verbi e aggettivi nominano voci che esistono', () => {
+    const nouns = LEXICON.filter((w): w is INoun => w.category === 'noun');
+    const kindOf = new Map(nouns.map((n) => [n.lemma, n.kind]));
+    const known = new Set([
+      ...nouns.map((n) => n.lemma),
+      ...nouns.flatMap((n) => n.isA ?? []),
+    ]);
+    for (const w of LEXICON) {
+      if (w.category === 'verb') {
+        const where = w.lemma;
+        for (const x of [
+          ...(w.onlyObjects ?? []),
+          ...(w.notObjects ?? []),
+          ...(w.onlyAnimals ?? []),
+          ...(w.notAnimals ?? []),
+        ])
+          expect(known.has(x), `${where}: "${x}"`).toBe(true);
+        for (const x of w.onlyAnimals ?? [])
+          if (kindOf.has(x)) expect(kindOf.get(x), `${where}: "${x}"`).toBe('animal');
+        for (const x of w.onlyObjects ?? []) {
+          const kind = kindOf.get(x);
+          if (kind) expect(w.objects, `${where}: "${x}"`).toContain(kind);
+        }
+        for (const x of [...(w.places ?? []), ...(w.notPlaces ?? [])])
+          expect(kindOf.get(x), `${where}: "${x}"`).toBe('place');
+      }
+      if (w.category === 'adjective')
+        for (const x of w.onlyNouns ?? [])
+          expect(known.has(x), `${w.lemma}: "${x}"`).toBe(true);
+    }
+    const adjectives = new Set(
+      LEXICON.flatMap((w) => (w.category === 'adjective' ? [w.lemma] : [])),
+    );
+    for (const pair of OPPOSITE_ADJECTIVES)
+      for (const x of pair) expect(adjectives.has(x), x).toBe(true);
+  });
+
+  test('ogni nome, verbo, aggettivo e nome proprio esce in qualche frase', () => {
+    // 200,000 runs with every letter: the rarest lemmas (abbaiare, trottare:
+    // one animal each) need about 100,000.
+    const rng = seeded(21);
+    const seen = new Set<string>();
+    for (let i = 0; i < 200_000; i++) {
+      const sentence = generateSentence(
+        [...LETTERS],
+        i % 2 ? 'sentences' : 'longSentences',
+        rng,
+        1,
+      );
+      if (sentence) for (const w of sentence.words) seen.add(w.toLowerCase());
+    }
+    const missing = new Set<string>();
+    const reached = new Set<string>();
+    for (const w of LEXICON) {
+      if (!['noun', 'verb', 'adjective', 'properNoun'].includes(w.category))
+        continue;
+      const key = `${w.category}:${w.lemma}`;
+      if (seen.has(w.text.toLowerCase())) reached.add(key);
+      else missing.add(key);
+    }
+    expect([...missing].filter((k) => !reached.has(k))).toEqual([]);
   });
 
   test('ogni modello ha un id unico', () => {
@@ -764,6 +881,31 @@ describe('scelta della prossima parola o frase', () => {
     expect(countFewSentences([...VOWELS], 'sentences')).toBeNull();
   });
 
+  test('un verbo non torna nelle 3 frasi dopo: niente "mima" di fila con M, S, T', () => {
+    // With M, S, T "mimare" is the only intransitive verb: without the check
+    // it was in about 30% of the sentences.
+    const letters = withVowels('m', 's', 't');
+    // "mimo" and "mimi" are also nouns ("i mimi"): only the verb forms.
+    const mimare = /\bmim(a|iamo|ate|ano)\b/i;
+    const rng = seeded(8);
+    const shown: string[] = [];
+    let history: string[] = [];
+    for (let i = 0; i < 300; i++) {
+      const next = nextItem(letters, 'sentences', history, rng);
+      if (!next) throw new Error('No sentence with M, S, T');
+      shown.push(next);
+      history = [...history, next].slice(-12);
+    }
+    let withMimare = 0;
+    shown.forEach((sentence, i) => {
+      if (!mimare.test(sentence)) return;
+      withMimare++;
+      for (const before of shown.slice(Math.max(0, i - 3), i))
+        expect(mimare.test(before), `${before} → ${sentence}`).toBe(false);
+    });
+    expect(withMimare / shown.length).toBeLessThanOrEqual(0.25);
+  });
+
   test('con le sole vocali non ci sono frasi', () => {
     expect(nextItem([...VOWELS], 'sentences')).toBeNull();
     expect(nextItem([...VOWELS], 'longSentences')).toBeNull();
@@ -783,5 +925,105 @@ describe('scelta della prossima parola o frase', () => {
     const sentences = collect(['a', 'i', 'o', 'm'], 'sentences');
     expect(sentences.size).toBeGreaterThan(0);
     for (const sentence of sentences) expect(sentence).not.toMatch(/[eèéuù]/i);
+  });
+});
+
+describe('tempo, "piace" e riflessivi', () => {
+  /** Many sentences with every letter, from both levels. */
+  const ALL_SENTENCES = (() => {
+    const rng = seeded(11);
+    const list: ISentence[] = [];
+    for (let i = 0; i < 20_000; i++) {
+      const s = generateSentence(
+        [...LETTERS],
+        i % 2 ? 'sentences' : 'longSentences',
+        rng,
+      );
+      if (s) list.push(s);
+    }
+    return list;
+  })();
+
+  const weatherForms = new Set(
+    LEXICON.flatMap((w) => (w.category === 'verb' && w.weather ? [w.text] : [])),
+  );
+
+  test('i verbi del tempo non hanno soggetto e vanno solo all\'aperto', () => {
+    const outdoor = new Set(
+      LEXICON.flatMap((w) =>
+        w.category === 'noun' && w.outdoor ? [w.text] : [],
+      ),
+    );
+    const places = new Set(
+      LEXICON.flatMap((w) => (w.category === 'noun' && w.at ? [w.text] : [])),
+    );
+    let checked = 0;
+    for (const s of ALL_SENTENCES) {
+      const words = s.words.map((w) => w.toLowerCase());
+      if (!words.some((w) => weatherForms.has(w))) continue;
+      checked++;
+      expect(s.subjectKeys, s.text).toEqual([]);
+      for (const w of words)
+        if (places.has(w)) expect(outdoor.has(w), s.text).toBe(true);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test('"piace" con un nome singolare, "piacciono" con un plurale', () => {
+    let checked = 0;
+    for (const s of ALL_SENTENCES) {
+      const words = s.words.map((w) => w.toLowerCase());
+      const i = words.findIndex((w) => w === 'piace' || w === 'piacciono');
+      if (i < 0) continue;
+      checked++;
+      const article = words[i + 1];
+      const singular = ['il', 'lo', 'la'].includes(article);
+      const plural = ['i', 'gli', 'le'].includes(article);
+      expect(singular || plural, s.text).toBe(true);
+      expect(words[i] === 'piace', s.text).toBe(singular);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test('ciò che piace non è mai una persona', () => {
+    for (const s of ALL_SENTENCES) {
+      const words = s.words.map((w) => w.toLowerCase());
+      const i = words.findIndex((w) => w === 'piace' || w === 'piacciono');
+      if (i < 0) continue;
+      const liked = words
+        .slice(i + 1)
+        .map((w) => WORD_INFO.get(w))
+        .find((info) => info?.category === 'noun');
+      expect(liked && liked.category === 'noun' && liked.kind, s.text).not.toBe(
+        'person',
+      );
+    }
+  });
+
+  test('"si" sempre prima di un verbo riflessivo di terza persona', () => {
+    const reflexive = LEXICON.filter(
+      (w): w is IVerb => w.category === 'verb' && Boolean(w.reflexive),
+    );
+    let checked = 0;
+    for (const s of ALL_SENTENCES) {
+      const words = s.words.map((w) => w.toLowerCase());
+      words.forEach((w, i) => {
+        if (w !== 'si') return;
+        checked++;
+        const verb = reflexive.find((v) => v.text === words[i + 1]);
+        expect(verb?.person, s.text).toBe(3);
+      });
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test('"si tuffa" solo al mare, al lago o in piscina', () => {
+    for (const s of ALL_SENTENCES) {
+      const text = s.text.toLowerCase();
+      if (!/\btuff/.test(text)) continue;
+      const place = /\b(a|al|allo|alla|in|nel|sul|da) \S+$/.exec(text);
+      if (place && s.templateId === 'srPlace')
+        expect(place[0], s.text).toMatch(/^(al mare|al lago|in piscina)$/);
+    }
   });
 });

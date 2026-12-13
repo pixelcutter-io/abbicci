@@ -1,6 +1,6 @@
 # STATE: Abbiccì
 
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-11
 
 ## Where we are
 The reader works: three levels (words, sentences, long sentences), uppercase/lowercase, syllable split.
@@ -15,6 +15,8 @@ Adjectives have `onlyNouns` (maturo) and `predicateOnly` (pulito, sporco with a 
 Pairs "X e Y" as subject: both alive or both things. `nounPair`: people and animals only.
 "Frasi" has 2–4 words, "Frasi lunghe" 5–7 (was 2–3 and 4–6).
 
+New on branch `dev`: 54 verbs and 28 adjectives from the Nuovo vocabolario di base, weather verbs ("Oggi piove"), "piace" ("A Teo piacciono le mele"), reflexive verbs ("Teo si tuffa al mare"). `nextItem` avoids the verbs of the last 3 sentences. See `GENERATOR.md`, "New constructions".
+
 ## Waiting on
 Nothing.
 
@@ -22,6 +24,8 @@ Nothing.
 - [ ] Decide: possessives about people ("Lei è nostra") (review #12).
 - [ ] Decide: open points after the 1.4 sample (food that animals do not eat, animals in places of people, birds that run). See `GENERATOR.md`.
 - [ ] Review 2.3: template distribution per letter set, not measured.
+- [ ] Second set of words: nouns with 1–2 consonants, verbs with 3 consonants (list in `GENERATOR.md`).
+- [ ] "a" + article with people for "piace": "al papà", "alla nonna".
 
 ## Decisions not to reopen
 - No backend: settings stay in `localStorage`, 2026-10-31

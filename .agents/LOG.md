@@ -75,3 +75,20 @@ Append only, never delete.
 - Defaults chosen without explicit answer: the lumaca can walk; the ara stays without `isA: 'uccello'`.
 - Measurement: no single consonant loses sentences. Tests: animal rules and adjective rules on 20,000 sentences.
 - Checked fixes 1.4 and 1.7 against the version before: 300 sentences with an animal subject, wrong 17% → 0, correct 65% → 83%. Distinct sentences with all letters: no loss.
+
+## 2026-12-11
+- Measured the lexicon against the Nuovo vocabolario di base (De Mauro, 2016). Coverage: 9–35% of verbs with 1–2 consonants, 1–7% with 3 or more.
+- Decision: no LLM for sentences at runtime. Reason: it does not respect the letter constraint, adds latency and cost, and breaks "no backend".
+- Added 55 verbs and 28 adjectives, chosen by hand from the NVdB.
+- Added weather verbs (field `weather`, 5 templates, outdoor places only).
+- Added "piace" (field `like`, slots `experiencer` and `liked`, 2 templates).
+- Added reflexive verbs (field `reflexive`, field `places`, 6 templates).
+- Fixed: the adjective inside the subject counts for the opposites check ("Le piscine calde sono fredde").
+- Measurement: "mima" with "m l p t" from 21% to 9% of sentences. No change with "m" and "m l".
+- `nextItem` avoids the verb lemmas of the last 3 sentences (at most half of the verbs). "mimare" with "m s t": 25% → 14% of "Frasi".
+- Exhaustive check: `bun run check`, stress test on 198 letter sets, review of 160 sentences. Fixed 7 verbs (lottare removed; mettere, allenare, urlare, riparare, posare, arrivare) and the adjective vivo. New verb field `notPlaces`.
+- Build warning: JS bundle 553 kB, above the Vite limit of 500 kB.
+
+- Lexicon audit: spelling (macOS Italian spell checker), forms, references, use in sentences. Only "olè" is unknown (the checker accepts "olé"). Never used: 1st/2nd person of animal-only verbs, "letti", "riccia/ricce", animal sounds.
+- New lexicon tests: verb endings, adjective endings, one singular per noun, rule references, every noun/verb/adjective/name in some sentence (200,000 runs).
+- Changed "olè" to "olé", the standard Italian spelling (Treccani, DOP), from Spanish "olé".

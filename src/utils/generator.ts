@@ -53,6 +53,15 @@ const FOCUS_ATTEMPTS = 2000;
 
 const SENTENCE_LEVELS: TSentenceLevel[] = ['sentences', 'longSentences'];
 
+/** A verb in one of the last shown sentences is avoided ("mima" again). */
+const RECENT_VERB_ITEMS = 3;
+
+/**
+ * Runs that avoid the recent verbs. More than `FOCUS_ATTEMPTS`: after the
+ * focus is dropped, the verb is still avoided for a while.
+ */
+const VERB_ATTEMPTS = 3000;
+
 /** Share of words picked with a focus consonant (the rest is uniform). */
 const WORD_FOCUS_SHARE = 0.5;
 
@@ -140,6 +149,8 @@ interface IVocabulary {
   memo: <T>(key: string, compute: () => T) => T;
   /** Sentences found so far: the fallback when the random runs find none. */
   found: Record<TSentenceLevel, Set<string>>;
+  /** Verb lemmas of each sentence found, to avoid recent verbs. */
+  verbsOf: Map<string, string[]>;
 }
 
 const vocabularyCache = new Map<string, IVocabulary>();
@@ -198,6 +209,7 @@ const getVocabulary = (letters: Iterable<string>): IVocabulary => {
       return memoStore.get(memoKey) as T;
     },
     found: { sentences: new Set(), longSentences: new Set() },
+    verbsOf: new Map(),
   };
 
   if (vocabularyCache.size > 64) vocabularyCache.clear();
@@ -225,9 +237,11 @@ interface IPhrase {
   bare?: boolean;
   /** Common nouns in the phrase, for verb and adjective rules. */
   nouns?: INoun[];
+  /** Lemma of the adjective in the phrase: "la piscina calda". */
+  adjective?: string;
 }
 
-type TPhraseRole = 'subject' | 'object' | 'with' | 'free';
+type TPhraseRole = 'subject' | 'object' | 'with' | 'free' | 'liked';
 
 type TPhraseForm =
   | 'name'
@@ -297,6 +311,8 @@ const FORMS_BY_ROLE: Record<TPhraseRole, TPhraseForm[]> = {
     'defPoss',
     'numeral',
   ],
+  // "Mi piace la mela", "Ti piacciono le mie scarpe": always the article.
+  liked: ['def', 'defAdj', 'defPoss'],
 };
 
 const SINGULAR_FORMS = new Set<TPhraseForm>([
@@ -710,7 +726,9 @@ const buildPhrase = (
             [noun.kind],
           ).filter((a) => !a.onlyNouns || isNounIn(a.onlyNouns, noun)),
         );
-        return nounPhrase(noun, [article.text, noun.text, adjective.text]);
+        return nounPhrase(noun, [article.text, noun.text, adjective.text], {
+          adjective: adjective.lemma,
+        });
       }
       case 'defPoss': {
         const noun = choose(possessedNouns(vocab, kinds, number, verb));
@@ -788,6 +806,8 @@ export interface ISentence {
   templateId: string;
   subjectKeys: string[];
   objectKeys: string[][];
+  /** Lemmas of the verbs, "essere" excluded. */
+  verbLemmas: string[];
 }
 
 interface IContext {
@@ -801,6 +821,7 @@ interface IContext {
   predicates: string[];
   /** The last direct object: "X e Y", "X o Y" must match it. */
   lastObject?: IPhrase;
+  verbLemmas: string[];
 }
 
 const areOpposite = (a: string, b: string) =>
@@ -840,6 +861,8 @@ const verbsFor = (
             return Boolean(v.motion);
           case 'with':
             return Boolean(v.with?.length);
+          case 'reflexive':
+            return Boolean(v.reflexive);
           default:
             return false;
         }
@@ -849,8 +872,11 @@ const verbsFor = (
 interface IPlaceOption {
   tokens: string[];
   key: string;
+  /** Noun lemma of the place; missing for a visit. */
+  lemma?: string;
   /** "da mamma": a visit to a person. */
   visit: boolean;
+  outdoor: boolean;
 }
 
 const placeOptions = (vocab: IVocabulary) =>
@@ -860,16 +886,57 @@ const placeOptions = (vocab: IVocabulary) =>
       .map((n) => ({
         tokens: [...(n.at ?? '').split(' '), n.text],
         key: `noun:${n.lemma}`,
+        lemma: n.lemma,
         visit: false,
+        outdoor: Boolean(n.outdoor),
       }));
     const visits = vocab.allows('da')
       ? personNames(vocab).map((p) => ({
           tokens: ['da', p.text],
           key: p.key,
           visit: true,
+          outdoor: false,
         }))
       : [];
     return [...places, ...visits];
+  });
+
+interface IExperiencer {
+  tokens: string[];
+  keys: string[];
+  /** "mi", "gli": "non" goes before it ("non mi piace"). */
+  clitic: boolean;
+}
+
+/** Who likes something: "mi", "gli" or "a" + a person ("a Teo", "a me"). */
+const experiencerGroups = (vocab: IVocabulary) =>
+  vocab.memo('experiencers', (): IExperiencer[][] => {
+    const clitics = vocab.pronouns
+      .filter((p) => p.case === 'dative')
+      .map((p) => ({
+        tokens: [p.text],
+        keys: pronounKeys(p.person, p.number),
+        clitic: true,
+      }));
+    if (!vocab.allows('a')) return [clitics];
+    const names = personNames(vocab).map((p) => ({
+      tokens: ['a', p.text],
+      keys: [p.key],
+      clitic: false,
+    }));
+    // "a me", "a te", "a lui", "a lei", "a noi", "a voi"
+    const tonic = vocab.pronouns
+      .filter(
+        (p) =>
+          p.case === 'object' ||
+          (p.case === 'subject' && p.person === 3 && p.number === 's'),
+      )
+      .map((p) => ({
+        tokens: ['a', p.text],
+        keys: pronounKeys(p.person, p.number),
+        clitic: false,
+      }));
+    return [clitics, names, tonic].filter((g) => g.length > 0);
   });
 
 const requireSubject = (ctx: IContext) => {
@@ -921,6 +988,8 @@ const fillSlot = (
         slot.number,
       );
       ctx.tokens.push(...phrase.tokens);
+      // "Le piscine calde sono fredde": contradictory.
+      if (phrase.adjective) ctx.predicates.push(phrase.adjective);
       if (slot.join && ctx.subject) {
         const joined = joinPhrases(ctx.subject, phrase);
         ctx.subject = joined;
@@ -972,10 +1041,30 @@ const fillSlot = (
       return;
     }
     case 'verb': {
+      if (slot.use === 'weather') {
+        ctx.verb = choose(
+          vocab.memo('weather', () => vocab.verbs.filter((v) => v.weather)),
+        );
+        ctx.verbLemmas.push(ctx.verb.lemma);
+        ctx.tokens.push(ctx.verb.text);
+        return;
+      }
       const subject = requireSubject(ctx);
+      if (slot.use === 'reflexive') {
+        // "si lava", "mi vesto": the pronoun agrees with the subject.
+        const pronoun = vocab.pronouns.find(
+          (p) =>
+            p.case === 'reflexive' &&
+            p.person === subject.person &&
+            p.number === subject.number,
+        );
+        if (!pronoun) throw FAIL;
+        ctx.tokens.push(pronoun.text);
+      }
       ctx.verb = choose(
         verbsFor(vocab, subject, slot.use, ctx.needsPersonObject),
       );
+      ctx.verbLemmas.push(ctx.verb.lemma);
       ctx.tokens.push(ctx.verb.text);
       return;
     }
@@ -1077,12 +1166,22 @@ const fillSlot = (
       if (ctx.verb?.noPlace) throw FAIL;
       // "da mamma" only for people, with "essere" or a motion verb:
       // not "La mucca canta da Andrea", "Le banane sono da Elia".
-      const subject = requireSubject(ctx);
+      // No subject with weather verbs: "Piove al mare".
+      const { subject } = ctx;
       const canVisit =
-        subject.kinds.every((k) => k === 'person') &&
+        Boolean(subject?.kinds.every((k) => k === 'person')) &&
         (!ctx.verb || Boolean(ctx.verb.motion));
-      const places = placeOptions(vocab);
-      const place = choose(canVisit ? places : places.filter((p) => !p.visit));
+      const onlyPlaces = ctx.verb?.places;
+      const notPlaces = ctx.verb?.notPlaces;
+      const place = choose(
+        placeOptions(vocab).filter(
+          (p) =>
+            (canVisit || !p.visit) &&
+            (!slot.outdoor || p.outdoor) &&
+            (!onlyPlaces || (p.lemma && onlyPlaces.includes(p.lemma))) &&
+            !(notPlaces && p.lemma && notPlaces.includes(p.lemma)),
+        ),
+      );
       if (ctx.usedKeys.has(place.key)) throw FAIL;
       ctx.tokens.push(...place.tokens);
       ctx.usedKeys.add(place.key);
@@ -1107,18 +1206,47 @@ const fillSlot = (
       return;
     }
     case 'adverb': {
-      const subject = requireSubject(ctx);
+      // No subject before the weather verb: "Oggi piove".
+      const { subject } = ctx;
       const adverb = choose(
         vocab.adverbs.filter((a) =>
           a.tags?.some(
             (tag: TAdverbTag) =>
               slot.tags.includes(tag) &&
-              (tag !== 'together' || subject.number === 'p') &&
+              (tag !== 'together' || subject?.number === 'p') &&
               (tag !== 'place' || !ctx.verb?.noPlace),
           ),
         ),
       );
       ctx.tokens.push(adverb.text);
+      return;
+    }
+    case 'experiencer': {
+      if (slot.negative && !vocab.allows('non')) throw FAIL;
+      const who = choose(choose(experiencerGroups(vocab)));
+      if (who.keys.some((k) => ctx.usedKeys.has(k))) throw FAIL;
+      for (const key of who.keys) ctx.usedKeys.add(key);
+      // "Non mi piace", "A Teo non piace".
+      if (slot.negative && who.clitic) ctx.tokens.push('non', ...who.tokens);
+      else if (slot.negative) ctx.tokens.push(...who.tokens, 'non');
+      else ctx.tokens.push(...who.tokens);
+      return;
+    }
+    case 'liked': {
+      const phrase = buildPhrase(
+        vocab,
+        choose,
+        'liked',
+        slot.kinds,
+        ctx.usedKeys,
+      );
+      const verb = vocab.verbs.find(
+        (v) => v.like && v.number === phrase.number,
+      );
+      if (!verb) throw FAIL;
+      ctx.verbLemmas.push(verb.lemma);
+      ctx.tokens.push(verb.text, ...phrase.tokens);
+      for (const key of phrase.keys) ctx.usedKeys.add(key);
       return;
     }
     case 'greeting': {
@@ -1181,6 +1309,7 @@ const runTemplate = (
     usedKeys: new Set(),
     objectKeys: [],
     predicates: [],
+    verbLemmas: [],
   };
   for (const slot of template.slots) fillSlot(vocab, choose, ctx, slot);
   const { text, words } = render(vocab, ctx.tokens);
@@ -1190,6 +1319,7 @@ const runTemplate = (
     templateId: template.id,
     subjectKeys: ctx.subject?.keys ?? [],
     objectKeys: ctx.objectKeys,
+    verbLemmas: ctx.verbLemmas,
   };
 };
 
@@ -1231,7 +1361,10 @@ const randomRun = (vocab: IVocabulary, choose: TChooser) => {
     const template = choose(TEMPLATES, TEMPLATE_WEIGHTS);
     const sentence = runTemplate(vocab, template, choose);
     const level = levelOf(sentence);
-    if (level) vocab.found[level].add(sentence.text);
+    if (level) {
+      vocab.found[level].add(sentence.text);
+      vocab.verbsOf.set(sentence.text, sentence.verbLemmas);
+    }
     return level ? { sentence, level } : null;
   } catch (error) {
     if (error !== FAIL) throw error;
@@ -1378,6 +1511,22 @@ export const nextItem = (
   const found = vocab.found[level];
   const focus = focusLetters(vocab).filter((l) => !deadFocus.has(l));
   const letter = focus.length > 0 ? choose(focus) : null;
+  // With few verbs one of them fills the sentences ("mima" with M, S, T):
+  // first try a verb that is not in the last sentences.
+  // With only 2 verbs ("ama", "mima" with M) blocking both leaves the few
+  // sentences without a verb: block at most half of the verbs.
+  const verbCount = vocab.memo(
+    'verbCount',
+    () => new Set(vocab.verbs.filter((v) => !v.copula).map((v) => v.lemma)).size,
+  );
+  const recentItems = Math.min(RECENT_VERB_ITEMS, Math.floor(verbCount / 2));
+  const recentVerbs = new Set(
+    recentItems > 0
+      ? history
+          .slice(-recentItems)
+          .flatMap((text) => vocab.verbsOf.get(text) ?? [])
+      : [],
+  );
   let letterSeen = false;
   for (let i = 0; i < SENTENCE_ATTEMPTS; i++) {
     if (
@@ -1393,6 +1542,11 @@ export const nextItem = (
     if (letter && hasLetter(text, letter)) letterSeen = true;
     if (history.includes(text)) continue;
     if (letter && i < FOCUS_ATTEMPTS && !hasLetter(text, letter)) continue;
+    if (
+      i < VERB_ATTEMPTS &&
+      run.sentence.verbLemmas.some((lemma) => recentVerbs.has(lemma))
+    )
+      continue;
     return text;
   }
 

@@ -70,6 +70,7 @@ type TNounOptions = Pick<
   | 'noPossessive'
   | 'cuddly'
   | 'abstract'
+  | 'outdoor'
 > & {
   /** Plural gender when it changes: l'uovo → le uova. */
   pluralGender?: TGender;
@@ -133,6 +134,9 @@ type TVerbInfo = Pick<IVerb, 'subjects' | 'objects'> &
       | 'definiteObjects'
       | 'onlyAnimals'
       | 'notAnimals'
+      | 'reflexive'
+      | 'places'
+      | 'notPlaces'
     >
   >;
 
@@ -157,6 +161,36 @@ const verb = (lemma: string, forms: string, info: TVerbInfo): IVerb[] => {
     return { text, lemma, category: 'verb', person, number, ...info };
   });
 };
+
+/** Weather verbs: pairs "lemma text", third person singular only. */
+const weather = (list: string): IVerb[] => {
+  const words = list.split(' ');
+  const verbs: IVerb[] = [];
+  for (let i = 0; i < words.length; i += 2)
+    verbs.push({
+      text: words[i + 1],
+      lemma: words[i],
+      category: 'verb',
+      person: 3,
+      number: 's',
+      subjects: [],
+      objects: [],
+      weather: true,
+    });
+  return verbs;
+};
+
+/** "piace" / "piacciono": third person, agrees with what is liked. */
+const like = (text: string, number: TGrammaticalNumber): IVerb => ({
+  text,
+  lemma: 'piacere',
+  category: 'verb',
+  person: 3,
+  number,
+  subjects: [],
+  objects: [],
+  like: true,
+});
 
 /**
  * An adjective. `forms` can have:
@@ -703,9 +737,9 @@ const PLACES = [
     ['letto', 'letti', 'm', { placeOnly: true }],
   ]),
   ...nouns('place', { at: 'al' }, [
-    ['mare', 'mari', 'm'],
-    ['parco', 'parchi', 'm'],
-    ['lago', 'laghi', 'm'],
+    ['mare', 'mari', 'm', { outdoor: true }],
+    ['parco', 'parchi', 'm', { outdoor: true }],
+    ['lago', 'laghi', 'm', { outdoor: true }],
     ['museo', 'musei', 'm'],
     ['circo', 'circhi', 'm'],
     ['cinema', 'cinema', 'm'],
@@ -713,32 +747,32 @@ const PLACES = [
     ['negozio', 'negozi', 'm'],
     ['castello', 'castelli', 'm'],
   ]),
-  ...noun('zoo', 'zoo', 'm', 'place', { at: 'allo' }),
+  ...noun('zoo', 'zoo', 'm', 'place', { at: 'allo', outdoor: true }),
   ...nouns('place', { at: 'alla' }, [
-    ['fattoria', 'fattorie', 'f'],
+    ['fattoria', 'fattorie', 'f', { outdoor: true }],
     ['festa', 'feste', 'f'],
     ['stazione', 'stazioni', 'f'],
   ]),
   ...nouns('place', { at: 'in' }, [
     ['piscina', 'piscine', 'f'],
-    ['giardino', 'giardini', 'm'],
+    ['giardino', 'giardini', 'm', { outdoor: true }],
     ['cucina', 'cucine', 'f'],
-    ['montagna', 'montagne', 'f'],
-    ['città', 'città', 'f'],
-    ['campagna', 'campagne', 'f'],
+    ['montagna', 'montagne', 'f', { outdoor: true }],
+    ['città', 'città', 'f', { outdoor: true }],
+    ['campagna', 'campagne', 'f', { outdoor: true }],
     ['bagno', 'bagni', 'm'],
     ['classe', 'classi', 'f'],
-    ['spiaggia', 'spiagge', 'f'],
+    ['spiaggia', 'spiagge', 'f', { outdoor: true }],
     ['palestra', 'palestre', 'f'],
-    ['piazza', 'piazze', 'f'],
+    ['piazza', 'piazze', 'f', { outdoor: true }],
     ['biblioteca', 'biblioteche', 'f'],
     ['pizzeria', 'pizzerie', 'f'],
     ['gelateria', 'gelaterie', 'f'],
   ]),
-  ...noun('bosco', 'boschi', 'm', 'place', { at: 'nel' }),
+  ...noun('bosco', 'boschi', 'm', 'place', { at: 'nel', outdoor: true }),
   ...nouns('place', { at: 'sul' }, [
-    ['prato', 'prati', 'm'],
-    ['tetto', 'tetti', 'm'],
+    ['prato', 'prati', 'm', { outdoor: true }],
+    ['tetto', 'tetti', 'm', { outdoor: true }],
   ]),
 ];
 
@@ -903,6 +937,7 @@ const VERBS: IVerb[] = [
     subjects: PERSON,
     objects: ['person', 'animal', 'clothes', 'thing', 'toy', 'vehicle', 'body'],
     countObjects: true,
+    reflexive: true,
   }),
   ...verb('pulire', 'pulisco pulisci pulisce puliamo pulite puliscono', {
     subjects: PERSON,
@@ -961,6 +996,7 @@ const VERBS: IVerb[] = [
       subjects: ANIMATE,
       objects: ['toy', 'thing', 'food', 'clothes', 'reading'],
       concreteObjects: true,
+      reflexive: true,
     },
   ),
   ...verb('leggere', 'leggo leggi legge leggiamo leggete leggono', {
@@ -1074,12 +1110,14 @@ const VERBS: IVerb[] = [
       subjects: PERSON,
       objects: ['person', 'animal', 'toy'],
       cuddlyToys: true,
+      reflexive: true,
     },
   ),
   ...verb('vestire', 'vesto vesti veste vestiamo vestite vestono', {
     subjects: PERSON,
     objects: ['person', 'toy'],
     cuddlyToys: true,
+    reflexive: true,
   }),
   ...verb('chiamare', 'chiamo chiami chiama chiamiamo chiamate chiamano', {
     subjects: PERSON,
@@ -1353,6 +1391,245 @@ const VERBS: IVerb[] = [
     subjects: PERSON,
     objects: ['vehicle'],
   }),
+  // Only clothes: "Metto la tuta". With other things a place is missing.
+  ...verb('mettere', 'metto metti mette mettiamo mettete mettono', {
+    subjects: PERSON,
+    objects: ['clothes'],
+    definiteObjects: true,
+  }),
+  ...verb('temere', 'temo temi teme temiamo temete temono', {
+    subjects: ANIMATE,
+    objects: ['animal'],
+  }),
+  ...verb('adorare', 'adoro adori adora adoriamo adorate adorano', {
+    subjects: PERSON,
+    objects: ['person', 'animal', 'food', 'toy', 'music', 'reading'],
+    definiteObjects: true,
+  }),
+  ...verb('affettare', 'affetto affetti affetta affettiamo affettate affettano', {
+    subjects: PERSON,
+    objects: ['food'],
+    onlyObjects: [
+      'pane',
+      'mela',
+      'pera',
+      'melone',
+      'anguria',
+      'limone',
+      'patata',
+      'carota',
+      'zucchina',
+      'pomodoro',
+      'torta',
+      'pizza',
+      'formaggio',
+      'frittata',
+      'banana',
+    ],
+  }),
+  ...verb('afferrare', 'afferro afferri afferra afferriamo afferrate afferrano', {
+    subjects: ANIMATE,
+    objects: ['toy', 'thing', 'food'],
+    countObjects: true,
+    concreteObjects: true,
+    notObjects: ['altalena', 'scivolo'],
+  }),
+  ...verb('allenare', 'alleno alleni allena alleniamo allenate allenano', {
+    subjects: PERSON,
+    objects: PERSON,
+  }),
+  ...verb('allevare', 'allevo allevi alleva alleviamo allevate allevano', {
+    subjects: PERSON,
+    objects: ['animal'],
+  }),
+  ...verb('alzare', 'alzo alzi alza alziamo alzate alzano', {
+    subjects: PERSON,
+    objects: ['thing', 'toy', 'body'],
+    countObjects: true,
+    notObjects: ['altalena', 'scivolo', 'tappeto'],
+    reflexive: true,
+  }),
+  ...verb('annodare', 'annodo annodi annoda annodiamo annodate annodano', {
+    subjects: PERSON,
+    objects: ['clothes'],
+    onlyObjects: ['sciarpa', 'scarpa'],
+  }),
+  ...verb('battere', 'batto batti batte battiamo battete battono', {
+    subjects: PERSON,
+    objects: ['music'],
+    onlyObjects: ['tamburo'],
+  }),
+  ...verb('buttare', 'butto butti butta buttiamo buttate buttano', {
+    subjects: PERSON,
+    objects: ['toy', 'thing', 'food'],
+    countObjects: true,
+    concreteObjects: true,
+    notObjects: ['altalena', 'scivolo'],
+  }),
+  ...verb('gettare', 'getto getti getta gettiamo gettate gettano', {
+    subjects: PERSON,
+    objects: ['toy', 'thing', 'food'],
+    countObjects: true,
+    concreteObjects: true,
+    notObjects: ['altalena', 'scivolo'],
+  }),
+  ...verb('calciare', 'calcio calci calcia calciamo calciate calciano', {
+    subjects: PERSON,
+    objects: ['toy'],
+    onlyObjects: ['palla', 'pallina', 'pallone'],
+  }),
+  ...verb('copiare', 'copio copi copia copiamo copiate copiano', {
+    subjects: PERSON,
+    objects: ['reading', 'thing'],
+    onlyObjects: ['parola', 'frase', 'lettera', 'poesia', 'disegno'],
+  }),
+  ...verb('covare', 'covo covi cova coviamo covate covano', {
+    subjects: ['animal'],
+    objects: ['food'],
+    onlyObjects: ['uovo'],
+    onlyAnimals: ['gallina', 'oca', 'anatra', 'uccello'],
+    intransitive: true,
+  }),
+  ...verb('creare', 'creo crei crea creiamo create creano', {
+    subjects: PERSON,
+    objects: ['thing', 'toy', 'music'],
+    onlyObjects: ['disegno', 'canzone', 'musica', 'giocattolo', 'pupazzo', 'robot'],
+  }),
+  ...verb('curare', 'curo curi cura curiamo curate curano', {
+    subjects: PERSON,
+    objects: ['person', 'animal', 'plant'],
+  }),
+  ...verb('dividere', 'divido dividi divide dividiamo dividete dividono', {
+    subjects: PERSON,
+    objects: ['food'],
+    countObjects: true,
+  }),
+  ...verb('donare', 'dono doni dona doniamo donate donano', {
+    subjects: PERSON,
+    objects: ['toy', 'thing', 'food', 'plant', 'reading'],
+    concreteObjects: true,
+  }),
+  ...verb('fare', 'faccio fai fa facciamo fate fanno', {
+    subjects: PERSON,
+    objects: ['food', 'thing'],
+    onlyObjects: [
+      'pappa',
+      'torta',
+      'pizza',
+      'frittata',
+      'merenda',
+      'biscotto',
+      'panino',
+      'disegno',
+    ],
+  }),
+  ...verb('guidare', 'guido guidi guida guidiamo guidate guidano', {
+    subjects: PERSON,
+    objects: ['vehicle'],
+    notObjects: ['ufo', 'razzo', 'mongolfiera', 'elicottero', 'aereo', 'nave'],
+    intransitive: true,
+  }),
+  ...verb('leccare', 'lecco lecchi lecca lecchiamo leccate leccano', {
+    subjects: ANIMATE,
+    objects: ['food'],
+    onlyObjects: ['gelato', 'caramella', 'miele', 'marmellata', 'cioccolato'],
+  }),
+  ...verb('mollare', 'mollo molli molla molliamo mollate mollano', {
+    subjects: PERSON,
+    objects: ['toy'],
+    notObjects: ['altalena', 'scivolo'],
+  }),
+  ...verb('muovere', 'muovo muovi muove muoviamo muovete muovono', {
+    subjects: ANIMATE,
+    objects: ['body', 'toy', 'thing'],
+    countObjects: true,
+    notObjects: ['altalena', 'scivolo', 'tappeto'],
+  }),
+  ...verb('offrire', 'offro offri offre offriamo offrite offrono', {
+    subjects: PERSON,
+    objects: ['food', 'drink'],
+  }),
+  ...verb('pagare', 'pago paghi paga paghiamo pagate pagano', {
+    subjects: PERSON,
+    objects: ['food', 'drink', 'toy', 'reading', 'clothes'],
+    concreteObjects: true,
+  }),
+  ...verb('passare', 'passo passi passa passiamo passate passano', {
+    subjects: PERSON,
+    objects: ['toy', 'thing', 'food'],
+    countObjects: true,
+    concreteObjects: true,
+    definiteObjects: true,
+    notObjects: ['altalena', 'scivolo'],
+  }),
+  ...verb('pesare', 'peso pesi pesa pesiamo pesate pesano', {
+    subjects: PERSON,
+    objects: ['food', 'animal'],
+  }),
+  ...verb('piegare', 'piego pieghi piega pieghiamo piegate piegano', {
+    subjects: PERSON,
+    objects: ['clothes', 'thing'],
+    onlyObjects: [
+      'maglia',
+      'maglietta',
+      'gonna',
+      'sciarpa',
+      'pigiama',
+      'vestito',
+      'tuta',
+      'felpa',
+      'coperta',
+      'foglio',
+      'carta',
+      'asciugamano',
+    ],
+  }),
+  ...verb('posare', 'poso posi posa posiamo posate posano', {
+    subjects: PERSON,
+    objects: ['thing', 'toy', 'food', 'reading'],
+    concreteObjects: true,
+    definiteObjects: true,
+    notObjects: ['altalena', 'scivolo'],
+  }),
+  ...verb('riparare', 'riparo ripari ripara ripariamo riparate riparano', {
+    subjects: PERSON,
+    objects: ['toy', 'thing', 'vehicle', 'clothes'],
+    countObjects: true,
+  }),
+  ...verb('tenere', 'tengo tieni tiene teniamo tenete tengono', {
+    subjects: PERSON,
+    objects: ['toy', 'thing', 'food', 'animal'],
+    concreteObjects: true,
+    notObjects: ['altalena', 'scivolo'],
+  }),
+  ...verb('vuotare', 'vuoto vuoti vuota vuotiamo vuotate vuotano', {
+    subjects: PERSON,
+    objects: ['thing'],
+    onlyObjects: [
+      'tazza',
+      'bicchiere',
+      'piatto',
+      'pentola',
+      'scatola',
+      'cestino',
+      'barattolo',
+      'secchiello',
+      'zaino',
+      'borsa',
+    ],
+  }),
+  ...verb('cucire', 'cucio cuci cuce cuciamo cucite cuciono', {
+    subjects: PERSON,
+    objects: ['clothes'],
+    intransitive: true,
+  }),
+  ...verb('beccare', 'becco becchi becca becchiamo beccate beccano', {
+    subjects: ['animal'],
+    objects: ['food', 'plant'],
+    onlyObjects: ['seme', 'mais', 'pane', 'riso'],
+    onlyAnimals: ['uccello', 'gallina', 'pulcino'],
+    intransitive: true,
+  }),
 
   // Intransitive
   ...verb('giocare', 'gioco giochi gioca giochiamo giocate giocano', {
@@ -1390,6 +1667,7 @@ const VERBS: IVerb[] = [
     subjects: ANIMATE,
     objects: [],
     intransitive: true,
+    reflexive: true,
   }),
   ...verb('ridere', 'rido ridi ride ridiamo ridete ridono', {
     subjects: PERSON,
@@ -1481,6 +1759,103 @@ const VERBS: IVerb[] = [
       intransitive: true,
     },
   ),
+  ...verb('abbaiare', 'abbaio abbai abbaia abbaiamo abbaiate abbaiano', {
+    subjects: ['animal'],
+    objects: [],
+    intransitive: true,
+    onlyAnimals: ['cane'],
+  }),
+  ...verb('belare', 'belo beli bela beliamo belate belano', {
+    subjects: ['animal'],
+    objects: [],
+    intransitive: true,
+    onlyAnimals: ['pecora', 'capra'],
+  }),
+  ...verb('trottare', 'trotto trotti trotta trottiamo trottate trottano', {
+    subjects: ['animal'],
+    objects: [],
+    intransitive: true,
+    onlyAnimals: ['cavallo', 'asino'],
+  }),
+  ...verb('volare', 'volo voli vola voliamo volate volano', {
+    subjects: ['animal'],
+    objects: [],
+    intransitive: true,
+    onlyAnimals: ['uccello', 'farfalla', 'ape', 'coccinella'],
+  }),
+  ...verb('cenare', 'ceno ceni cena ceniamo cenate cenano', {
+    subjects: PERSON,
+    objects: [],
+    intransitive: true,
+    with: PERSON,
+  }),
+  ...verb('remare', 'remo remi rema remiamo remate remano', {
+    subjects: PERSON,
+    objects: [],
+    intransitive: true,
+  }),
+  ...verb('russare', 'russo russi russa russiamo russate russano', {
+    subjects: ANIMATE,
+    objects: [],
+    intransitive: true,
+  }),
+  ...verb('sudare', 'sudo sudi suda sudiamo sudate sudano', {
+    subjects: ANIMATE,
+    objects: [],
+    intransitive: true,
+  }),
+  ...verb('sciare', 'scio scii scia sciamo sciate sciano', {
+    subjects: PERSON,
+    objects: [],
+    intransitive: true,
+    with: PERSON,
+  }),
+  ...verb('tacere', 'taccio taci tace taciamo tacete tacciono', {
+    subjects: ANIMATE,
+    objects: [],
+    intransitive: true,
+    noPlace: true,
+  }),
+  ...verb('urlare', 'urlo urli urla urliamo urlate urlano', {
+    subjects: PERSON,
+    objects: [],
+    intransitive: true,
+  }),
+  ...verb(
+    'sussurrare',
+    'sussurro sussurri sussurra sussurriamo sussurrate sussurrano',
+    {
+      subjects: PERSON,
+      objects: [],
+      intransitive: true,
+      noPlace: true,
+    },
+  ),
+  ...verb('viaggiare', 'viaggio viaggi viaggia viaggiamo viaggiate viaggiano', {
+    subjects: PERSON,
+    objects: [],
+    intransitive: true,
+    with: PERSON,
+  }),
+  ...verb('cadere', 'cado cadi cade cadiamo cadete cadono', {
+    subjects: ANIMATE,
+    objects: [],
+    intransitive: true,
+    notAnimals: NOT_WALKING,
+  }),
+  ...verb('uscire', 'esco esci esce usciamo uscite escono', {
+    subjects: ANIMATE,
+    objects: [],
+    intransitive: true,
+    with: ANIMATE,
+    notAnimals: NOT_WALKING,
+  }),
+  ...verb('salire', 'salgo sali sale saliamo salite salgono', {
+    subjects: ANIMATE,
+    objects: [],
+    intransitive: true,
+    notAnimals: NOT_WALKING,
+  }),
 
   // Motion and location
   ...verb('andare', 'vado vai va andiamo andate vanno', {
@@ -1499,6 +1874,72 @@ const VERBS: IVerb[] = [
     intransitive: true,
     motion: true,
   }),
+  ...verb('abitare', 'abito abiti abita abitiamo abitate abitano', {
+    subjects: ANIMATE,
+    objects: [],
+    motion: true,
+  }),
+  ...verb('arrivare', 'arrivo arrivi arriva arriviamo arrivate arrivano', {
+    subjects: ANIMATE,
+    objects: [],
+    intransitive: true,
+    motion: true,
+    notPlaces: ['letto'],
+  }),
+  ...verb('venire', 'vengo vieni viene veniamo venite vengono', {
+    subjects: ANIMATE,
+    objects: [],
+    intransitive: true,
+    motion: true,
+  }),
+
+  // Reflexive only: "si tuffa", "mi siedo"
+  ...verb('tuffarsi', 'tuffo tuffi tuffa tuffiamo tuffate tuffano', {
+    subjects: ANIMATE,
+    objects: [],
+    reflexive: true,
+    places: ['mare', 'lago', 'piscina'],
+    onlyAnimals: ['rana', 'delfino', 'foca', 'pinguino', 'anatra', 'oca', 'cane'],
+  }),
+  ...verb('svegliarsi', 'sveglio svegli sveglia svegliamo svegliate svegliano', {
+    subjects: ANIMATE,
+    objects: [],
+    reflexive: true,
+  }),
+  ...verb('sdraiarsi', 'sdraio sdrai sdraia sdraiamo sdraiate sdraiano', {
+    subjects: ANIMATE,
+    objects: [],
+    reflexive: true,
+    notAnimals: NOT_WALKING,
+  }),
+  ...verb('fermarsi', 'fermo fermi ferma fermiamo fermate fermano', {
+    subjects: ANIMATE,
+    objects: [],
+    reflexive: true,
+  }),
+  ...verb('annoiarsi', 'annoio annoi annoia annoiamo annoiate annoiano', {
+    subjects: PERSON,
+    objects: [],
+    reflexive: true,
+    noPlace: true,
+  }),
+  ...verb('divertirsi', 'diverto diverti diverte divertiamo divertite divertono', {
+    subjects: ANIMATE,
+    objects: [],
+    reflexive: true,
+  }),
+  ...verb('sedersi', 'siedo siedi siede sediamo sedete siedono', {
+    subjects: PERSON,
+    objects: [],
+    reflexive: true,
+  }),
+
+  // Weather: no subject, only "piove"
+  ...weather('piovere piove nevicare nevica tuonare tuona grandinare grandina'),
+
+  // "piace", "piacciono": the verb agrees with what is liked
+  like('piace', 's'),
+  like('piacciono', 'p'),
 ];
 
 // ---------------------------------------------------------------------------
@@ -1599,6 +2040,38 @@ const ADJECTIVES: IAdjective[] = [
     onlyNouns: ['frutto', 'verdura'],
   }),
   ...adj('gustoso gustosa gustosi gustose', ['food']),
+  ...adj('buio buia bui buie', ['place']),
+  // Not for people: "la tata viva" sounds wrong.
+  ...adj('vivo viva vivi vive', ['animal', 'plant']),
+  ...adj('abile abili', PERSON),
+  ...adj('acido acida acidi acide', ['food', 'drink'], {
+    onlyNouns: ['frutto', 'succo', 'spremuta', 'limonata'],
+  }),
+  ...adj('agile agili', ANIMATE),
+  ...adj('amaro amara amari amare', ['food', 'drink'], {
+    onlyNouns: ['tè', 'tisana', 'cioccolato', 'cioccolata', 'limone'],
+  }),
+  ...adj('anziano anziana anziani anziane', ANIMATE),
+  ...adj('astuto astuta astuti astute', ANIMATE),
+  ...adj('attento attenta attenti attente', ANIMATE),
+  ...adj('capace capaci', PERSON),
+  ...adj('caro cara cari care', ANIMATE),
+  ...adj('duro dura duri dure', ['food', 'thing', 'toy']),
+  ...adj('fiero fiera fieri fiere', ANIMATE),
+  ...adj('gioioso gioiosa gioiosi gioiose', ANIMATE),
+  ...adj('noioso noiosa noiosi noiose', ['reading', 'music']),
+  ...adj('ottimo ottima ottimi ottime', ['food', 'drink']),
+  ...adj('ovale ovali', ['thing', 'toy', 'food']),
+  ...adj('rotto rotta rotti rotte', ['toy', 'thing', 'vehicle', 'clothes', 'music']),
+  ...adj('riccio riccia ricci ricce', ['body'], { onlyNouns: ['capello'] }),
+  ...adj('sano sana sani sane', ANIMATE),
+  ...adj('saggio saggia saggi sagge', ANIMATE),
+  ...adj('sazio sazia sazi sazie', ANIMATE),
+  ...adj('secco secca secchi secche', ['plant']),
+  ...adj('serio seria seri serie', PERSON),
+  ...adj('umido umida umidi umide', ['clothes', 'place', 'plant']),
+  ...adj('utile utili', ['thing', 'reading']),
+  ...adj('vivace vivaci', ANIMATE),
 
   // Colors
   ...adj('rosso rossa rossi rosse', COLORFUL),
@@ -1612,6 +2085,7 @@ const ADJECTIVES: IAdjective[] = [
   ...adj('rosa', COLORFUL),
   ...adj('viola', PLAIN_COLORFUL),
   ...adj('lilla', PLAIN_COLORFUL),
+  ...adj('grigio grigia grigi grigie', COLORFUL),
 
   // Possessives
   ...possessive('mio mia miei mie', 1, 's'),
@@ -1636,6 +2110,8 @@ export const OPPOSITE_ADJECTIVES: Array<[string, string]> = [
   ['lento', 'veloce'],
   ['nuovo', 'vecchio'],
   ['pieno', 'vuoto'],
+  ['duro', 'morbido'],
+  ['dolce', 'amaro'],
 ];
 
 // ---------------------------------------------------------------------------
@@ -1670,6 +2146,18 @@ const PRONOUNS: IPronoun[] = [
   pronoun('ti', 2, 's', 'clitic'),
   pronoun('ci', 1, 'p', 'clitic'),
   pronoun('vi', 2, 'p', 'clitic'),
+  pronoun('mi', 1, 's', 'dative'),
+  pronoun('ti', 2, 's', 'dative'),
+  pronoun('gli', 3, 's', 'dative', 'm'),
+  pronoun('le', 3, 's', 'dative', 'f'),
+  pronoun('ci', 1, 'p', 'dative'),
+  pronoun('vi', 2, 'p', 'dative'),
+  pronoun('mi', 1, 's', 'reflexive'),
+  pronoun('ti', 2, 's', 'reflexive'),
+  pronoun('si', 3, 's', 'reflexive'),
+  pronoun('ci', 1, 'p', 'reflexive'),
+  pronoun('vi', 2, 'p', 'reflexive'),
+  pronoun('si', 3, 'p', 'reflexive'),
 ];
 
 const ADVERBS: IAdverb[] = [
@@ -1712,7 +2200,7 @@ const PREPOSITIONS = functionWords(
 
 const INTERJECTIONS: IInterjection[] = [
   ...interjections('ciao ehi evviva urrà salve buongiorno buonanotte', true),
-  ...interjections('oh olè uffa'),
+  ...interjections('oh olé uffa'),
   ...interjections('miao bau muu cip').map((w) => ({
     ...w,
     animalSound: true,
