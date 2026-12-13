@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { LEXICON, OPPOSITE_ADJECTIVES } from '@/data/lexicon';
 import { TEMPLATES } from '@/data/templates';
-import type { INoun, IVerb } from '@/types/data';
+import type { IAdjective, INoun, IVerb } from '@/types/data';
 import {
   countFewSentences,
   generateSentence,
@@ -123,6 +123,123 @@ describe('vocabolario', () => {
     for (const word of LEXICON)
       if (word.category === 'noun')
         for (const parent of word.isA ?? []) expect(lemmas).toContain(parent);
+  });
+
+  test('ogni verbo ha 6 forme con la desinenza giusta', () => {
+    // Irregular forms of avere, dare, andare, stare, fare.
+    const irregular = new Set(
+      'ho hai ha hanno do dai dà danno vado vai va vanno sto stai sta stanno fai fa fanno'.split(
+        ' ',
+      ),
+    );
+    const endings: Record<string, RegExp> = {
+      '1s': /o$/,
+      '2s': /i$/,
+      '3s': /[aeè]$/,
+      '1p': /iamo$/,
+      '2p': /(ate|ete|ite)$/,
+      '3p': /(ano|ono)$/,
+    };
+    const byLemma = new Map<string, IVerb[]>();
+    for (const w of LEXICON)
+      if (w.category === 'verb' && !w.weather && !w.like)
+        byLemma.set(w.lemma, [...(byLemma.get(w.lemma) ?? []), w]);
+    for (const [lemma, forms] of byLemma) {
+      expect(forms.length, lemma).toBe(6);
+      for (const f of forms)
+        if (!f.copula && !irregular.has(f.text))
+          expect(f.text, `${lemma} ${f.person}${f.number}`).toMatch(
+            endings[`${f.person}${f.number}`],
+          );
+    }
+  });
+
+  test('aggettivi a 4 forme: -o, -a, -i, -e', () => {
+    const byLemma = new Map<string, IAdjective[]>();
+    for (const w of LEXICON)
+      if (w.category === 'adjective' && !w.numeral)
+        byLemma.set(w.lemma, [...(byLemma.get(w.lemma) ?? []), w]);
+    for (const [lemma, forms] of byLemma) {
+      expect([1, 2, 4], lemma).toContain(forms.length);
+      if (forms.length !== 4) continue;
+      const form = (gender: string, number: string) =>
+        forms.find((f) => f.gender === gender && f.number === number)?.text;
+      expect(form('m', 's'), lemma).toMatch(/o$/);
+      expect(form('f', 's'), lemma).toMatch(/a$/);
+      expect(form('m', 'p'), lemma).toMatch(/i$/);
+      expect(form('f', 'p'), lemma).toMatch(/e$/);
+    }
+  });
+
+  test('ogni nome ha un solo singolare', () => {
+    const singulars = new Map<string, number>();
+    for (const w of LEXICON)
+      if (w.category === 'noun' && w.number === 's')
+        singulars.set(w.lemma, (singulars.get(w.lemma) ?? 0) + 1);
+    for (const [lemma, count] of singulars) expect(count, lemma).toBe(1);
+  });
+
+  test('le regole di verbi e aggettivi nominano voci che esistono', () => {
+    const nouns = LEXICON.filter((w): w is INoun => w.category === 'noun');
+    const kindOf = new Map(nouns.map((n) => [n.lemma, n.kind]));
+    const known = new Set([
+      ...nouns.map((n) => n.lemma),
+      ...nouns.flatMap((n) => n.isA ?? []),
+    ]);
+    for (const w of LEXICON) {
+      if (w.category === 'verb') {
+        const where = w.lemma;
+        for (const x of [
+          ...(w.onlyObjects ?? []),
+          ...(w.notObjects ?? []),
+          ...(w.onlyAnimals ?? []),
+          ...(w.notAnimals ?? []),
+        ])
+          expect(known.has(x), `${where}: "${x}"`).toBe(true);
+        for (const x of w.onlyAnimals ?? [])
+          if (kindOf.has(x)) expect(kindOf.get(x), `${where}: "${x}"`).toBe('animal');
+        for (const x of w.onlyObjects ?? []) {
+          const kind = kindOf.get(x);
+          if (kind) expect(w.objects, `${where}: "${x}"`).toContain(kind);
+        }
+        for (const x of [...(w.places ?? []), ...(w.notPlaces ?? [])])
+          expect(kindOf.get(x), `${where}: "${x}"`).toBe('place');
+      }
+      if (w.category === 'adjective')
+        for (const x of w.onlyNouns ?? [])
+          expect(known.has(x), `${w.lemma}: "${x}"`).toBe(true);
+    }
+    const adjectives = new Set(
+      LEXICON.flatMap((w) => (w.category === 'adjective' ? [w.lemma] : [])),
+    );
+    for (const pair of OPPOSITE_ADJECTIVES)
+      for (const x of pair) expect(adjectives.has(x), x).toBe(true);
+  });
+
+  test('ogni nome, verbo, aggettivo e nome proprio esce in qualche frase', () => {
+    // 200,000 runs with every letter: the rarest lemmas (abbaiare, trottare:
+    // one animal each) need about 100,000.
+    const rng = seeded(21);
+    const seen = new Set<string>();
+    for (let i = 0; i < 200_000; i++) {
+      const sentence = generateSentence(
+        [...LETTERS],
+        i % 2 ? 'sentences' : 'longSentences',
+        rng,
+        1,
+      );
+      if (sentence) for (const w of sentence.words) seen.add(w.toLowerCase());
+    }
+    const missing = new Set<string>();
+    const reached = new Set<string>();
+    for (const w of LEXICON) {
+      if (!['noun', 'verb', 'adjective', 'properNoun'].includes(w.category))
+        continue;
+      const key = `${w.category}:${w.lemma}`;
+      if (seen.has(w.text.toLowerCase())) reached.add(key);
+      else missing.add(key);
+    }
+    expect([...missing].filter((k) => !reached.has(k))).toEqual([]);
   });
 
   test('ogni modello ha un id unico', () => {

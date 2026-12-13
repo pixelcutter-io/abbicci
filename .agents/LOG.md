@@ -89,3 +89,6 @@ Append only, never delete.
 - Exhaustive check: `bun run check`, stress test on 198 letter sets, review of 160 sentences. Fixed 7 verbs (lottare removed; mettere, allenare, urlare, riparare, posare, arrivare) and the adjective vivo. New verb field `notPlaces`.
 - Build warning: JS bundle 553 kB, above the Vite limit of 500 kB.
 
+- Lexicon audit: spelling (macOS Italian spell checker), forms, references, use in sentences. Only "olè" is unknown (the checker accepts "olé"). Never used: 1st/2nd person of animal-only verbs, "letti", "riccia/ricce", animal sounds.
+- New lexicon tests: verb endings, adjective endings, one singular per noun, rule references, every noun/verb/adjective/name in some sentence (200,000 runs).
+- Changed "olè" to "olé", the standard Italian spelling (Treccani, DOP), from Spanish "olé".

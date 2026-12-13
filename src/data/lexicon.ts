@@ -2200,7 +2200,7 @@ const PREPOSITIONS = functionWords(
 
 const INTERJECTIONS: IInterjection[] = [
   ...interjections('ciao ehi evviva urrà salve buongiorno buonanotte', true),
-  ...interjections('oh olè uffa'),
+  ...interjections('oh olé uffa'),
   ...interjections('miao bau muu cip').map((w) => ({
     ...w,
     animalSound: true,
